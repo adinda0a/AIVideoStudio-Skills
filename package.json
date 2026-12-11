@@ -1,0 +1,22 @@
+{
+  "name": "aivideostudio-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Modular AI Skill system for AIVideoStudio: registry, NLU, editor operations, verification and Android bridge.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test \"dist/tests/*.test.js\"",
+    "cli": "node dist/src/cli.js",
+    "server": "node dist/src/server.js",
+    "docs:skills": "node dist/scripts/generate-skill-docs.js"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "typescript": "^5.9.3"
+  }
+}
