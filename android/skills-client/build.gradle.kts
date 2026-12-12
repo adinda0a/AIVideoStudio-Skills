@@ -32,10 +32,11 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.compose.runtime:runtime:1.7.5")
 
-    // Renderer adapter. Uncomment in the app when the media pipeline is ready.
-    // implementation("androidx.media3:media3-transformer:1.5.1")
-    // implementation("androidx.media3:media3-effect:1.5.1")
-    // implementation("androidx.media3:media3-common:1.5.1")
+    // Renderer: Media3TransformerRenderer targets this exact version.
+    val media3Version = "1.5.1"
+    implementation("androidx.media3:media3-transformer:$media3Version")
+    implementation("androidx.media3:media3-effect:$media3Version")
+    implementation("androidx.media3:media3-common:$media3Version")
 
     implementation("androidx.room:room-runtime:2.6.1")
     implementation("androidx.room:room-ktx:2.6.1")

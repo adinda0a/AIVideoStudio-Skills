@@ -6,7 +6,10 @@
  * HTTP API both talk to this facade.
  */
 
+import { resolve } from 'node:path';
 import { AiProviderRegistry, createAiRegistryFromEnv } from './ai/provider.js';
+import { AdapterManager } from './bridge/manager.js';
+import { FilmStudio } from './film/pipeline.js';
 import { SkillDependencyManager } from './core/dependency.js';
 import { SkillExecutionEngine, type ExecuteRequest, type PlanExecution, type PlanStep } from './core/engine.js';
 import { ExecutionJournal } from './core/journal.js';
@@ -40,6 +43,10 @@ export interface ManagerOptions {
   externalSkillsDir?: string;
   logger?: SkillLogger;
   historyLimit?: number;
+  /** Universal adapter bridge. Default: presets from the environment. */
+  bridge?: AdapterManager;
+  /** Folder for film project JSON files. Default: <baseDir>/films. */
+  filmsDir?: string;
 }
 
 export interface CommandOptions {
@@ -89,6 +96,8 @@ export class AIVideoStudioSkills {
   readonly journal: ExecutionJournal;
   readonly engine: SkillExecutionEngine;
   readonly ai: AiProviderRegistry;
+  readonly bridge: AdapterManager;
+  readonly film: FilmStudio;
   readonly context: ConversationContext = new ConversationContext();
   private loadReports: Array<{ source: string; loaded: number; rejected: unknown[] }> = [];
 
@@ -101,6 +110,8 @@ export class AIVideoStudioSkills {
     journal: ExecutionJournal;
     engine: SkillExecutionEngine;
     ai: AiProviderRegistry;
+    bridge: AdapterManager;
+    film: FilmStudio;
   }) {
     this.registry = parts.registry;
     this.loader = parts.loader;
@@ -110,6 +121,8 @@ export class AIVideoStudioSkills {
     this.journal = parts.journal;
     this.engine = parts.engine;
     this.ai = parts.ai;
+    this.bridge = parts.bridge;
+    this.film = parts.film;
   }
 
   static async create(options: ManagerOptions = {}): Promise<AIVideoStudioSkills> {
@@ -123,6 +136,11 @@ export class AIVideoStudioSkills {
     });
     const journal = new ExecutionJournal(options.journalPath);
     const ai = options.aiRegistry ?? createAiRegistryFromEnv();
+    const bridge = options.bridge ?? new AdapterManager();
+    const film = new FilmStudio({
+      bridge,
+      rootDir: options.filmsDir ?? resolve(options.baseDir ?? '.aivs', 'films'),
+    });
     const dependencies = new SkillDependencyManager(
       registry.all().map((skill) => skill.manifest),
       options.hostCapabilities ?? ['media3-transformer', 'mediacodec', 'opengl-es', 'room', 'saf'],
@@ -134,6 +152,7 @@ export class AIVideoStudioSkills {
       journal,
       editor,
       ai,
+      bridge,
       ...(options.logger ? { logger: options.logger } : {}),
     });
     const manager = new AIVideoStudioSkills({
@@ -145,6 +164,8 @@ export class AIVideoStudioSkills {
       journal,
       engine,
       ai,
+      bridge,
+      film,
     });
     if (options.externalSkillsDir) {
       const reports = await loader.loadExternal(options.externalSkillsDir);

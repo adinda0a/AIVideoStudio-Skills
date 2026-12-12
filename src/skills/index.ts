@@ -14,6 +14,8 @@ import { audioSkills } from './audio.js';
 import { subtitleSkills } from './subtitle.js';
 import { socialSkills } from './social.js';
 import { aiSkills } from './ai.js';
+import { bridgeSkills } from './bridge.js';
+import { filmSkills } from './film.js';
 import { systemSkills } from './system.js';
 
 export const BUILTIN_SKILLS: Skill[] = [
@@ -24,6 +26,8 @@ export const BUILTIN_SKILLS: Skill[] = [
   ...subtitleSkills,
   ...socialSkills,
   ...aiSkills,
+  ...bridgeSkills,
+  ...filmSkills,
 ];
 
 export const BUILTIN_SOURCE = 'builtin:core';

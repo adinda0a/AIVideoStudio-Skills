@@ -78,7 +78,25 @@ Setiap eksekusi dicatat: waktu, durasi, skill+versi, parameter efektif, revisi s
 - HTTP provider punya timeout (default 60 detik) dan mengirim hanya data yang diperlukan.
 - API key dibaca dari environment (`AIVS_AI_API_KEY`), tidak disimpan di project atau file repo.
 
-## 9. Prinsip yang dijaga di test
+## 9. Bridge dan kunci provider
+
+- Semua kredensial adapter dibaca dari environment. Tidak ada kunci di file adapter, project, atau log.
+- `AuthResolver` hanya menyebut nama variabel yang kurang, bukan nilainya.
+- `preview()` dan log menampilkan `authorization: "[redacted]"`.
+- Adapter nonaktif tidak pernah dipanggil; hasilnya `PROVIDER_NOT_CONFIGURED`.
+- Tidak ada endpoint privat atau autentikasi yang dilewati.
+- Respons provider yang tidak berisi aset atau job id ditolak (`INVALID_PROVIDER_RESPONSE`), tidak diisi URL palsu.
+- 401/403 tidak di-retry, supaya kunci yang salah tidak memicu percobaan berulang.
+
+## 10. Film production
+
+- Story, karakter, dan desain tokusatsu dibuat orisinal; tidak menyalin aset berhak cipta.
+- Perubahan wajah dan bentuk tubuh karakter ditolak. Perubahan kostum butuh alasan cerita.
+- Stage yang butuh bukti (audio, assembly, export) menolak berjalan tanpa klip yang benar-benar dihasilkan.
+- Jika pengguna memaksa stage yang gagal (`force`), alasannya wajib dan dicatat di history.
+- Quality check tidak mengklaim hasil visual sudah bagus; ia hanya memeriksa dokumen.
+
+## 11. Prinsip yang dijaga di test
 
 Test membuktikan:
 
@@ -87,4 +105,7 @@ Test membuktikan:
 - approval wajib untuk hapus clip,
 - verifikasi gagal → rollback,
 - perintah tak dikenal tidak mengubah project,
-- provider tanpa kunci tidak menghasilkan media.
+- provider tanpa kunci tidak menghasilkan media,
+- bridge menolak respons tanpa aset, menolak kunci yang hilang, dan tidak me-retry 401,
+- perubahan karakter tanpa alasan ditolak,
+- stage film yang belum punya bukti tidak bisa dilewati.

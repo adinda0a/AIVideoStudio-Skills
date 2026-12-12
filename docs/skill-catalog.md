@@ -1,7 +1,7 @@
 # Katalog Skill
 
 Dokumen ini dibuat otomatis dari registry dengan `npm run docs:skills`.
-Total: **76 skill** dalam 7 kategori.
+Total: **85 skill** dalam 7 kategori.
 
 ## Ringkasan
 
@@ -35,6 +35,15 @@ Total: **76 skill** dalam 7 kategori.
 | `audio.voice_enhance` | 1.0.0 | audio | Store voice enhancement settings: presence boost, de-esser and compressor. |
 | `audio.voice_over` | 1.0.0 | audio | Import a recorded voice-over file onto the audio track at a start time. |
 | `audio.volume` | 1.0.0 | audio | Set the volume of a clip from 0 to 2 (0 = silent, 1 = original, 2 = +6 dB). |
+| `bridge.capabilities` | 1.0.0 | system | List every registered adapter, its commands, limits and configuration state. |
+| `bridge.explain` | 1.0.0 | system | Say which adapter can run a command, or why none can run it. |
+| `bridge.generate` | 1.0.0 | ai | Send one platform-neutral command to the best configured adapter. Returns the provider asset or job id; it never invents media. |
+| `film.animation_plan` | 1.0.0 | ai | Build character motion, expression, lip sync visemes and motion continuity for one shot. |
+| `film.camera_plan` | 1.0.0 | ai | Choose shot size, angle, movement, lens, depth of field, lighting and palette for one action beat. |
+| `film.continuity_check` | 1.0.0 | analysis | Check a script object for missing transitions, unknown speakers, duplicate lines and speakers outside the action. |
+| `film.production_plan` | 1.0.0 | ai | Turn one idea into a full pre-production plan: story, script, characters, storyboard, cinematography, audio and a quality report. |
+| `film.revise_dialogue` | 1.0.0 | ai | Revise a dialogue line with an instruction such as shorter, softer, firmer or sadder. |
+| `film.tokusatsu_design` | 1.0.0 | ai | Create an original suit hero, armor, transformation sequence, monster, giant battle and sound design. |
 | `social.fit_duration` | 1.0.0 | social | Shorten every clip so the whole edit fits inside a maximum duration. |
 | `social.reels` | 1.0.0 | social | Format the project for Instagram Reels style: vertical frame, safe area and readable captions. |
 | `social.shorts` | 1.0.0 | social | Format the project for YouTube Shorts style: vertical frame, safe area and readable captions. |
@@ -296,6 +305,153 @@ Generate a video clip with the configured provider and place it on the timeline.
 
 Use when the user asks AI to create footage. Requires a video-generation provider.
 
+### `bridge.generate` (1.0.0)
+
+Send one platform-neutral command to the best configured adapter. Returns the provider asset or job id; it never invents media.
+
+- **Izin:** project:read, ai:network, ai:generate
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** adapterId, status, media, request
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / music-generation / sound-effects / speech-to-text / video-editing / subtitle-generation / export) | ya | - | Command kind. |
+| `prompt` | string | tidak | - | Main prompt for the provider. |
+| `text` | string | tidak | - | Text to speak or transcribe context. |
+| `imageUri` | string | tidak | - | Reference image for image-to-video. |
+| `videoUri` | string | tidak | - | Source video for video-to-video. |
+| `durationSeconds` | number | tidak | - | Requested duration. |
+| `aspectRatio` | string | tidak | - | For example 16:9. |
+| `adapterId` | string | tidak | - | Force one adapter. |
+| `dryRun` | boolean | tidak | false | Build the request and do not send it. |
+
+**Contoh perintah:**
+- "Buat video drone 5 detik dengan provider AI."
+
+**Petunjuk:**
+
+Use for generation through one adapter. Needs ai:network and ai:generate. If no adapter is configured the skill fails with PROVIDER_NOT_CONFIGURED.
+
+### `film.animation_plan` (1.0.0)
+
+Build character motion, expression, lip sync visemes and motion continuity for one shot.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** animation, motion, expressions, lipSync
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `action` | string | ya | - | What happens in the shot. |
+| `text` | string | tidak | - | Dialogue text for lip sync. |
+| `characterIds` | clipRefList | tidak | - | Character ids in the shot. |
+| `durationSeconds` | number | tidak | 4 | Shot duration. |
+| `styleId` | enum (anime / cinematic-anime / tokusatsu / superhero / fantasy / sci-fi / adventure / horror / action / drama / animation-2d / animation-3d / realistic-cinematic) | tidak | - | Visual style preset. |
+| `emotion` | string | tidak | "neutral" | Emotion of the line. |
+
+**Contoh perintah:**
+- "Buat animasi berjalan dengan dialog untuk shot ini."
+
+**Petunjuk:**
+
+Use to preview animation and lip sync data. Lip sync is computed from the text; no audio is generated.
+
+### `film.camera_plan` (1.0.0)
+
+Choose shot size, angle, movement, lens, depth of field, lighting and palette for one action beat.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** camera, movementReason
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `action` | string | ya | - | What happens in the shot. |
+| `emotion` | string | tidak | "neutral" | Emotional beat of the shot. |
+| `styleId` | enum (anime / cinematic-anime / tokusatsu / superhero / fantasy / sci-fi / adventure / horror / action / drama / animation-2d / animation-3d / realistic-cinematic) | tidak | - | Visual style preset. |
+| `shotSize` | enum (extreme-wide / wide / full / medium / close-up / extreme-close-up / over-the-shoulder / point-of-view) | tidak | - | Force a shot size. |
+
+**Contoh perintah:**
+- "Kamera apa yang cocok untuk adegan kejar-kejaran?"
+
+**Petunjuk:**
+
+Use when the user asks for a camera choice. The movement always comes with a reason linked to the action.
+
+### `film.production_plan` (1.0.0)
+
+Turn one idea into a full pre-production plan: story, script, characters, storyboard, cinematography, audio and a quality report.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** title, logline, genre, characters, script, scenes, cinematography, audio, quality
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `idea` | string | ya | - | The film idea in one or two sentences. |
+| `title` | string | tidak | - | Optional working title. |
+| `genre` | enum (anime / cinematic-anime / tokusatsu / superhero / fantasy / sci-fi / adventure / horror / action / drama / animation-2d / animation-3d / realistic-cinematic) | tidak | - | Film genre. |
+| `styleId` | enum (anime / cinematic-anime / tokusatsu / superhero / fantasy / sci-fi / adventure / horror / action / drama / animation-2d / animation-3d / realistic-cinematic) | tidak | - | Visual style preset. |
+| `durationMinutes` | number | tidak | 2 | Target runtime in minutes. |
+| `shotsPerScene` | integer | tidak | 4 | Shots per scene for the storyboard. |
+
+**Contoh perintah:**
+- "Buat rencana film tokusatsu tentang pahlawan yang melindungi kota dari monster raksasa."
+
+**Petunjuk:**
+
+Use when the user wants a film plan from an idea. This is a deterministic story engine, not an LLM. It creates original characters and no copyrighted assets.
+
+### `film.revise_dialogue` (1.0.0)
+
+Revise a dialogue line with an instruction such as shorter, softer, firmer or sadder.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** line, change
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `line` | json | ya | - | The dialogue line object. |
+| `instruction` | string | ya | - | How to revise the line. |
+
+**Contoh perintah:**
+- "Bikin dialog ini lebih lembut."
+
+**Petunjuk:**
+
+Use when the user asks to change one line. Unknown instructions are appended as a note instead of being ignored.
+
+### `film.tokusatsu_design` (1.0.0)
+
+Create an original suit hero, armor, transformation sequence, monster, giant battle and sound design.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** hero, transformation, monster, battle, effects, soundDesign
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `heroName` | string | ya | - | Original hero name. |
+| `motif` | string | tidak | "storm falcon" | Design motif, for example "storm falcon". |
+| `primaryColor` | string | tidak | "deep red" | Primary armor color. |
+| `secondaryColor` | string | tidak | "silver" | Secondary armor color. |
+| `monsterName` | string | tidak | - | Original monster name. |
+| `giant` | boolean | tidak | true | Build a giant battle. |
+
+**Contoh perintah:**
+- "Buat desain hero tokusatsu bermotif elang badai."
+
+**Petunjuk:**
+
+Use for a tokusatsu request. The design is original and uses generic suit-hero craft, not an existing franchise.
+
 ## Kategori: analysis
 
 ### `analysis.beats` (1.0.0)
@@ -413,6 +569,27 @@ Report duration, clip count, resolution, gaps, subtitles, beats and unused media
 **Petunjuk:**
 
 Use when the user asks about the project: length, resolution, clips, subtitles.
+
+### `film.continuity_check` (1.0.0)
+
+Check a script object for missing transitions, unknown speakers, duplicate lines and speakers outside the action.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** issues, errors, ok
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `script` | json | ya | - | Script object with a scenes array. |
+| `characters` | json | ya | - | Array of character objects. |
+
+**Contoh perintah:**
+- "Cek kontinuitas script film ini."
+
+**Petunjuk:**
+
+Use before the storyboard stage. Duplicate line ids and unknown speakers are errors.
 
 ## Kategori: audio
 
@@ -1010,6 +1187,45 @@ Translate subtitle cues with a configured translation provider, or with a suppli
 Use for "terjemahkan subtitle". Requires a provider unless translations are supplied.
 
 ## Kategori: system
+
+### `bridge.capabilities` (1.0.0)
+
+List every registered adapter, its commands, limits and configuration state.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** adapters, commands, configured
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+
+**Contoh perintah:**
+- "Platform apa saja yang tersedia?"
+
+**Petunjuk:**
+
+Use when the user asks which platforms or providers are connected. Unconfigured adapters are listed with the missing variable names.
+
+### `bridge.explain` (1.0.0)
+
+Say which adapter can run a command, or why none can run it.
+
+- **Izin:** project:read
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** command, reason, adapters, matches
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / music-generation / sound-effects / speech-to-text / video-editing / subtitle-generation / export) | ya | - | Universal command kind. |
+
+**Contoh perintah:**
+- "Bisa text-to-video tidak?"
+
+**Petunjuk:**
+
+Use before a generation request to check support and configuration.
 
 ### `system.history` (1.0.0)
 

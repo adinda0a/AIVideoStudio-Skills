@@ -9,6 +9,7 @@
 
 import type { Project } from '../timeline/model.js';
 import type { AiProviderRegistry } from '../ai/provider.js';
+import type { AdapterManager } from '../bridge/manager.js';
 
 export type SkillCategory =
   | 'analysis'
@@ -165,6 +166,8 @@ export interface SkillContext {
   grantedPermissions: Set<Permission>;
   logger: SkillLogger;
   ai: AiProviderRegistry;
+  /** Universal bridge. Present when the host created a bridge (default: yes). */
+  bridge?: AdapterManager;
   engine: EngineControls;
   now(): number;
 }

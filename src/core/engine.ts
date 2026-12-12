@@ -16,6 +16,7 @@ import type { SkillPermissionManager } from './permissions.js';
 import type { ExecutionJournal } from './journal.js';
 import type { EditorService } from '../editor/editor.js';
 import type { AiProviderRegistry } from '../ai/provider.js';
+import type { AdapterManager } from '../bridge/manager.js';
 import { cloneProject, projectFingerprint, type Project } from '../timeline/model.js';
 import type { Skill } from './types.js';
 import type {
@@ -38,6 +39,7 @@ export interface EngineDependencies {
   journal: ExecutionJournal;
   editor: EditorService;
   ai: AiProviderRegistry;
+  bridge?: AdapterManager;
   logger?: SkillLogger;
 }
 
@@ -187,6 +189,7 @@ export class SkillExecutionEngine {
       grantedPermissions: this.deps.permissions.snapshot(),
       logger: this.logger,
       ai: this.deps.ai,
+      ...(this.deps.bridge ? { bridge: this.deps.bridge } : {}),
       engine: engineControls,
       now: () => Date.now(),
     };

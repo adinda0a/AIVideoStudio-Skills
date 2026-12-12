@@ -136,10 +136,29 @@ when (outcome.status) {
 | `ai:generate` | persetujuan berbayar / kuota |
 | `project:delete` | konfirmasi dialog + hapus file project saja |
 
+## Renderer, sinkronisasi, import, export (Phase 2)
+
+| File | Peran | Status |
+| --- | --- | --- |
+| `Media3Renderer.kt` | `Media3TransformerRenderer`: clipping, `Composition`, `RgbAdjustment`, export MP4, laporan fitur yang belum didukung | Belum dikompilasi |
+| `TimelineSynchronizer.kt` | Terapkan project terverifikasi, deteksi konflik revisi, diff clip | Belum dikompilasi |
+| `MediaImportService.kt` | Salin file SAF ke storage aplikasi + metadata durasi/resolusi/audio | Belum dikompilasi |
+| `ExportController.kt` | State flow export, validasi file hasil, daftar fitur yang hilang | Belum dikompilasi |
+| `FilmClient.kt` | Panggilan `/api/film/*` | Belum dikompilasi |
+| `FilmStudioViewModel.kt` | State Compose: stage, shot terbuat/terencana, quality report | Belum dikompilasi |
+
+Aturan sinkronisasi:
+
+- Engine adalah sumber kebenaran untuk edit yang sudah diverifikasi.
+- Jika revisi lokal lebih tinggi dari revisi engine, `TimelineSynchronizer` mengembalikan `Conflict`; jangan timpa.
+- Setelah apply berhasil, autosave Room dijalankan.
+- Renderer harus melaporkan fitur yang tidak bisa diterapkan lewat `PlanCapabilityReporter`.
+
 ## Yang belum ada di repo
 
-- Implementasi `Media3Renderer` dan efek GPU.
+- Kompilasi dan pengujian perangkat untuk renderer Media3, efek GPU, import, dan export.
 - Ekstraksi PCM konkret (bergantung pipeline aplikasi).
+- Polling job provider asynchronous.
 - Port engine ke Kotlin.
 - Kompilasi modul Kotlin: lingkungan ini tidak punya JDK/Android SDK. Modul `android/skills-client` disiapkan untuk dimasukkan ke proyek Gradle aplikasi.
 

@@ -115,6 +115,47 @@ Project
 
 Semua waktu dalam detik. `duration × speed` = panjang sumber yang dipakai.
 
+## Universal bridge (`src/bridge/`)
+
+Bridge adalah lapisan antara Skill engine dan platform lain. Ia tidak mengasumsikan API yang sama.
+
+```
+UniversalCommand
+   → AdapterRegistry (manifest, transport, auth, capabilities)
+   → capability matching (configured, fitur, limit)
+   → translate (URL, header, body; kunci dari env)
+   → invoke (HTTP fetch atau HostHandler) + timeout + retry
+   → normalize (media URI / job id / teks)
+   → verify (jenis output, aset, durasi)
+   → BridgeExecution + log
+```
+
+- `AdapterLoader` memuat adapter dari objek atau file JSON.
+- `AuthResolver` membaca kredensial dari environment dan meredaksinya.
+- `withRetry` hanya mengulang kode aman (429, 408, 5xx).
+- `HostBridgeAdapter` menjalankan pekerjaan lokal (Android renderer, export).
+- Preset vendor ada di `adapters/presets.ts` dan nonaktif sampai env diisi.
+
+Detail: [bridge.md](bridge.md).
+
+## Film studio (`src/film/`)
+
+Dokumen film adalah state terpisah dari timeline. Pipeline menyimpan JSON per revisi:
+
+```
+idea → story → script → characters → storyboard → cinematography
+     → scene-generation → voice-audio → video-assembly → final-edit
+     → quality-check → export
+```
+
+- Story/script/dialogue memakai mesin aturan deterministik (seed), bukan LLM.
+- Setiap shot membawa kamera beralasan, lighting, palette, prompt, dan continuity reference.
+- Karakter punya trait terkunci; perubahan kostum butuh alasan dan titik mulai scene.
+- Scene generation membuat `UniversalCommand` per shot dan memakai bridge.
+- Quality check memeriksa dokumen, bukan piksel.
+
+Detail: [film-production.md](film-production.md).
+
 ## Eksekusi multi-langkah
 
 `engine.executePlan(steps)` menjalankan rencana berurutan dan berhenti pada kegagalan pertama. Status: `success`, `partial`, `failed`. Rencana dari NLU saat ini satu langkah; rencana multi-langkah bisa dikirim lewat `POST /api/plan`.
@@ -125,3 +166,6 @@ Semua waktu dalam detik. `duration × speed` = panjang sumber yang dipakai.
 - Efek dan transisi disimpan sebagai parameter untuk renderer Android.
 - AI analisis memakai provider; tidak ada model lokal.
 - NLU berbasis aturan dan fuzzy matching, bukan LLM. Bisa diganti tanpa mengubah skill.
+- Adapter bridge belum diuji ke vendor nyata; semua test memakai mock.
+- Job asynchronous hanya dicatat; polling belum ada.
+- Story dan dialog film memakai template aturan, bukan model bahasa.
