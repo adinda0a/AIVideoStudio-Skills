@@ -12,7 +12,8 @@ export type FilmErrorCode =
   | 'SHOT_NOT_FOUND'
   | 'LINE_NOT_FOUND'
   | 'CHARACTER_NOT_FOUND'
-  | 'CONTINUITY_VIOLATION';
+  | 'CONTINUITY_VIOLATION'
+  | 'APPROVAL_REQUIRED';
 
 export class FilmError extends SkillError {
   readonly filmCode: FilmErrorCode;

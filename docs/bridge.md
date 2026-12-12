@@ -15,6 +15,8 @@ Bridge menghubungkan Skill engine ke banyak platform tanpa menganggap semua plat
 | Adapter HTTP generik | Berfungsi; **belum diuji ke vendor nyata** |
 | Adapter host Android | Berfungsi lewat handler; test memakai host palsu |
 | Preset vendor | Konfigurasi nyata, **nonaktif** sampai env diisi |
+| Job asynchronous | Implementasi: submit, poll, cancel, webhook, resume, timeout |
+| Webhook provider | Implementasi: payload status diterapkan ke job |
 
 Tidak ada endpoint privat, autentikasi yang dilewati, atau reverse engineering di repo ini.
 
@@ -298,8 +300,8 @@ Tanpa provider, balasan `422` dengan `error.code: "PROVIDER_NOT_CONFIGURED"` dan
 
 ## Batasan
 
-- Belum ada adapter yang diuji terhadap provider nyata di repo ini.
-- Job asynchronous hanya dicatat; polling job belum diimplementasikan.
-- Webhook belum diimplementasikan.
+- Belum ada adapter yang diuji terhadap provider nyata di repo ini (butuh kunci vendor).
+- Job asynchronous, polling, cancel, webhook dan resume diimplementasikan dan diuji dengan fetch palsu.
+- Webhook diterapkan; vendor yang tidak mendukung webhook tetap bisa dipoll.
 - Multipart upload (mis. STT OpenAI) belum didukung oleh adapter HTTP generik.
 - Biaya provider tidak dihitung; `approximateCostUsd` hanya petunjuk.

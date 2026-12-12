@@ -30,9 +30,23 @@ export type {
   ScriptScene,
   Shot,
   ShotSize,
+  WorldSetting,
+  WorldState,
+  DirectorPlan,
+  DirectorPlanShot,
+  ActionChoreography,
+  ActionChoreographyStep,
+  DirectorReviewStatus,
+  DirectorReviewIssue,
+  DirectorReviewReport,
+  SceneContinuityReport,
+  CreativeSuggestion,
+  ExecutionRecord,
+  SceneRevisionRecord,
   SoundCue,
   Story,
   StoryBeat,
+  StoryStructure,
   VoiceAssignment,
 } from './types.js';
 export { FILM_STAGES } from './types.js';
@@ -123,3 +137,23 @@ export type {
   ReviseDialogueInput,
 } from './pipeline.js';
 export { createRng, hashSeed } from './random.js';
+export { FilmProjectWorkspace, FilmProductionWorkspace, ProjectManager, FilmWorkspace, createWorkspace } from './workspace.js';
+export { CharacterConsistencyManager, createCharacterConsistencyManager, CharacterConsistency, ConsistencyManager, CharacterConsistencyEngine, createConsistencyManager, createCharacterConsistency } from './consistency.js';
+export type { CharacterAppearanceSnapshot } from './consistency.js';
+export { createWorld, applyWorldChange, worldSummary, WorldManager, EnvironmentManager, LocationManager, toWorldState, createWorldState, validateWorldContinuity, sceneContinuity, checkWorldContinuity, worldContinuity, validateContinuity, sceneContinuityValidation } from './world.js';
+export type { WorldInput } from './world.js';
+export { FilmDirector, createFilmDirector } from './director.js';
+export { FilmDirector as FilmDirectorEngine } from './director.js';
+export { FilmDirector as AIFilmDirector } from './director.js';
+export { FilmDirector as AIFilmDirectorEngine } from './director.js';
+export { createFilmDirector as createDirector } from './director.js';
+export { createFilmDirector as createAIDirector } from './director.js';
+export type { DirectorCommandResult, DirectorOptions } from './director.js';
+export { buildDirectorPlan, buildDirectorPlans, DirectorPlanner, SceneDirector, AIDirectorPlanner, DirectorPlanBuilder, planScene, planScenes, createDirectorPlan, directorPlanForScene } from './directorPlan.js';
+export { buildChoreography, choreographScene, choreograph, planChoreography, actionChoreography, buildActionChoreography, choreographShot, ActionChoreographer, ChoreographyEngine, ActionDirector } from './choreography.js';
+export { adaptiveSuggestions, suggest, suggestions, creativeSuggestions, adaptiveStorytelling, suggestImprovements, AdaptiveStoryteller, CreativeDirector, StoryAdvisor } from './adaptive.js';
+export { directorReview, review, reviewDirector, reviewScene, reviewShot, runReview, checkReview, DirectorReviewEngine, ReviewEngine, FilmReviewer } from './review.js';
+export { executeDirectorPlan, targetedSceneRevision, runDirectorPlan, produceScenes, executePlan, directorToProvider, reviseScene, reviseShot, targetedRevision, reviseTargeted, DirectorExecutor, ExecutionEngine, FilmExecutionEngine, ProviderExecutionEngine } from './execution.js';
+export type { ExecutionOptions, ExecutionResult, TargetedRevisionInput, TargetedRevisionResult } from './execution.js';
+export { finalQualityCheck, finalQuality, runFinalQualityCheck, finalQC, qualityControl, finalQualityControl, runQualityControl, finalReview, systemQualityCheck, productionQualityCheck, FinalQualityControlEngine, FinalQualityEngine, QualityControlEngine, FinalQualityChecker } from './finalQuality.js';
+export type { FinalQualityIssue, FinalQualityReport, FinalQualityOptions, FinalQualityStatus } from './finalQuality.js';

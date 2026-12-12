@@ -7,7 +7,7 @@
  * can revise one part without losing the rest.
  */
 
-import type { Character, FilmGenre, Story, StoryBeat } from './types.js';
+import type { Character, FilmGenre, Story, StoryBeat, StoryStructure } from './types.js';
 import { STYLE_IDS } from './styles.js';
 import { createCharacter } from './characters.js';
 import { createRng, hashSeed, pick, round, type Rng } from './random.js';
@@ -20,6 +20,7 @@ export interface StoryOptions {
   characterNames?: string[];
   seed?: number | string;
   durationMinutes?: number;
+  structure?: StoryStructure;
 }
 
 export interface StoryResult {
@@ -92,6 +93,7 @@ export function generateStory(options: StoryOptions): StoryResult {
   if (idea.length < 3) throw new Error('The film idea is too short. Describe it in a few words.');
   const genre = options.genre ?? inferGenre(idea);
   const styleId = options.styleId ?? genre;
+  const structure = options.structure ?? 'three-act';
   if (!STYLE_IDS.includes(styleId)) throw new Error(`Unknown style "${styleId}".`);
   const rng = createRng(options.seed ?? hashSeed(idea));
   const names = options.characterNames ?? [];
@@ -138,6 +140,7 @@ export function generateStory(options: StoryOptions): StoryResult {
     tone,
     genre,
     styleId,
+    structure,
     beats,
     summary: [beats[0]?.summary, beats[4]?.summary, beats[7]?.summary].filter(Boolean).join(' '),
   };

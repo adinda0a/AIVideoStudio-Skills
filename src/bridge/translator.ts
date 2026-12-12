@@ -38,9 +38,26 @@ export function readFirst(source: unknown, paths: string[]): unknown {
 
 export type BodyFieldSource = string;
 
+/** Set a value at a dot path, creating objects when needed. */
+export function writePath(target: Record<string, unknown>, path: string, value: unknown): void {
+  const parts = path.split('.');
+  let current: Record<string, unknown> = target;
+  for (let index = 0; index < parts.length - 1; index += 1) {
+    const part = parts[index]!;
+    const existing = current[part];
+    if (existing === undefined || existing === null || typeof existing !== 'object' || Array.isArray(existing)) {
+      current[part] = {};
+    }
+    current = current[part] as Record<string, unknown>;
+  }
+  current[parts[parts.length - 1]!] = value;
+}
+
 /**
  * Build a request body. Each target field reads a universal field by path,
  * for example { prompt: "prompt", seconds: "durationSeconds" }.
+ * A target with dots nests: { "input.prompt": "prompt" } sends
+ * { input: { prompt } }, which several vendors require.
  * Without a map the neutral body is sent.
  */
 export function translateBody(
@@ -48,13 +65,14 @@ export function translateBody(
   map?: Record<string, BodyFieldSource>,
   extra: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  const body: Record<string, unknown> = {};
+  for (const [field, value] of Object.entries(extra)) writePath(body, field, value);
   if (!map || Object.keys(map).length === 0) {
-    return { ...neutralBody(command), ...extra };
+    return { ...neutralBody(command), ...body };
   }
-  const body: Record<string, unknown> = { ...extra };
   for (const [target, source] of Object.entries(map)) {
     const value = readPath(command, source);
-    if (value !== undefined) body[target] = value;
+    if (value !== undefined) writePath(body, target, value);
   }
   return body;
 }
@@ -93,6 +111,10 @@ export function neutralBody(command: UniversalCommand): Record<string, unknown> 
 export interface ResponseMapping {
   /** Paths to the produced asset URL. */
   uri?: string[];
+  /** Paths to a base64 payload, used by vendors that never return a URL. */
+  b64?: string[];
+  /** MIME type for the base64 payload. Default image/png. */
+  b64MimeType?: string;
   /** Paths to the provider job id (asynchronous generation). */
   jobId?: string[];
   durationSeconds?: string[];
@@ -102,6 +124,9 @@ export interface ResponseMapping {
   text?: string[];
   model?: string[];
   status?: string[];
+  progress?: string[];
+  bytes?: string[];
+  fps?: string[];
 }
 
 export const DEFAULT_URI_PATHS = [
@@ -122,6 +147,11 @@ export const DEFAULT_URI_PATHS = [
   'imageUrl',
   'audio_url',
   'audioUrl',
+  'output.0',
+  'output.0.url',
+  'assets.video',
+  'assets.image',
+  'assets.audio',
 ];
 
 export const DEFAULT_JOB_PATHS = ['jobId', 'job_id', 'id', 'data.jobId', 'data.id', 'result.id'];
@@ -146,19 +176,31 @@ export function normalizeResponse(
     });
   }
   const mapping = options.mapping ?? {};
-  const uri = readFirst(raw, mapping.uri ?? DEFAULT_URI_PATHS);
+  const inlineBase64 = readFirst(raw, mapping.b64 ?? []);
+  const rawUri = readFirst(raw, mapping.uri ?? DEFAULT_URI_PATHS);
+  const uri =
+    typeof rawUri === 'string' && rawUri.length > 0
+      ? rawUri
+      : typeof inlineBase64 === 'string' && inlineBase64.length > 0
+        ? `data:${mapping.b64MimeType ?? 'image/png'};base64,${inlineBase64}`
+        : undefined;
   const jobId = readFirst(raw, mapping.jobId ?? DEFAULT_JOB_PATHS);
   const text = readFirst(raw, mapping.text ?? ['text', 'transcript', 'data.text', 'output.text']);
   const model = readFirst(raw, mapping.model ?? ['model', 'modelId', 'engine']);
+  const providerStatus = stringOrUndefined(readFirst(raw, mapping.status ?? ['status', 'state']));
   const pending =
-    readFirst(raw, ['pending', 'status']) === true ||
-    /pending|queued|processing|running|in_progress/i.test(String(readFirst(raw, ['status']) ?? ''));
+    readFirst(raw, ['pending']) === true ||
+    (typeof providerStatus === 'string' &&
+      /pending|queued|processing|running|in_progress|starting|dreaming|throttled|in_queue/i.test(providerStatus));
   const width = numberOrUndefined(readFirst(raw, mapping.width ?? ['width', 'data.width']));
   const height = numberOrUndefined(readFirst(raw, mapping.height ?? ['height', 'data.height']));
   const duration = numberOrUndefined(
     readFirst(raw, mapping.durationSeconds ?? ['durationSeconds', 'duration', 'data.duration']),
   );
   const mimeType = stringOrUndefined(readFirst(raw, mapping.mimeType ?? ['mimeType', 'mime_type', 'contentType']));
+  const fps = numberOrUndefined(readFirst(raw, mapping.fps ?? ['fps', 'frameRate']));
+  const bytes = numberOrUndefined(readFirst(raw, mapping.bytes ?? ['bytes', 'size', 'fileSize', 'data.size']));
+  const progress = numberOrUndefined(readFirst(raw, mapping.progress ?? ['progress', 'percent', 'percentage']));
 
   if (options.expected === 'text') {
     if (typeof text !== 'string' || text.trim().length === 0) {
@@ -187,6 +229,9 @@ export function normalizeResponse(
     ...(width !== undefined ? { width } : {}),
     ...(height !== undefined ? { height } : {}),
     ...(duration !== undefined ? { durationSeconds: duration } : {}),
+    ...(fps !== undefined ? { fps } : {}),
+    ...(bytes !== undefined ? { bytes } : {}),
+    ...(typeof providerStatus === 'string' ? { providerStatus } : {}),
     ...(pending ? { pending: true } : {}),
   };
 
@@ -196,6 +241,7 @@ export function normalizeResponse(
     media,
     ...(typeof model === 'string' ? { model } : {}),
     ...(options.fallbackModel ? { model: typeof model === 'string' ? model : options.fallbackModel } : {}),
+    ...(progress !== undefined ? { progress } : {}),
   };
 }
 

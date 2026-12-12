@@ -1,0 +1,38 @@
+{
+  "id": "aivideostudio.prompt.craft",
+  "name": "Craft AIVideoStudio prompt",
+  "version": "1.0.0",
+  "description": "Helps an AI agent turn a rough idea into a structured AIVideoStudio production prompt.",
+  "category": "domain",
+  "tags": ["aivideostudio", "prompt", "film"],
+  "compatibility": {
+    "universalSkills": "^1.0.0",
+    "agents": ["generic-skill-md", "generic-instruction-file"]
+  },
+  "instructions": { "path": "SKILL.md" },
+  "input": {
+    "requires": ["idea"],
+    "description": "A rough video idea."
+  },
+  "output": {
+    "describes": "A structured production prompt.",
+    "fields": ["prompt", "scenes", "style"]
+  },
+  "dependencies": {
+    "skills": [],
+    "capabilities": [],
+    "packages": []
+  },
+  "requiredCapabilities": [],
+  "permissions": ["project:read"],
+  "examples": [
+    {
+      "title": "Short film idea",
+      "input": "A hero walks through rain",
+      "output": "A structured prompt with scenes and mood."
+    }
+  ],
+  "documentation": { "path": "SKILL.md" },
+  "runtime": { "type": "none", "verified": true },
+  "files": ["SKILL.md"]
+}

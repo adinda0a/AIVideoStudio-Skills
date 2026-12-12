@@ -10,6 +10,8 @@
 import type { Project } from '../timeline/model.js';
 import type { AiProviderRegistry } from '../ai/provider.js';
 import type { AdapterManager } from '../bridge/manager.js';
+import type { MediaAssetStore } from '../assets/registry.js';
+import type { GenerationJobRunner } from '../jobs/runner.js';
 
 export type SkillCategory =
   | 'analysis'
@@ -159,6 +161,12 @@ export interface SkillLogger {
   warn(message: string, data?: Record<string, unknown>): void;
 }
 
+/** Services that a generation skill needs to save media and follow a job. */
+export interface StudioServices {
+  jobs: GenerationJobRunner;
+  assets: MediaAssetStore;
+}
+
 export interface SkillContext {
   /** Draft project. Mutations here are committed only when verification passes. */
   project: Project;
@@ -168,6 +176,8 @@ export interface SkillContext {
   ai: AiProviderRegistry;
   /** Universal bridge. Present when the host created a bridge (default: yes). */
   bridge?: AdapterManager;
+  /** Job runner and media assets. Present when the host created the studio. */
+  studio?: StudioServices;
   engine: EngineControls;
   now(): number;
 }

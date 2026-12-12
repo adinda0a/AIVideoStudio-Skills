@@ -102,6 +102,8 @@ docs/          arsitektur, API, NLU, bridge, film, keamanan, integrasi, katalog
 - [Provider AI](docs/ai-providers.md)
 - [Pengujian](docs/testing.md)
 - [Katalog 85 skill](docs/skill-catalog.md) (dibuat otomatis: `npm run docs:skills`)
+- [Universal Skills](docs/universal-skills.md)
+- [Phase 7 report](docs/phase7-report.md)
 
 ## Keamanan
 

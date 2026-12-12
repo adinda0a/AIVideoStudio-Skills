@@ -1,0 +1,37 @@
+{
+  "id": "docs.summarize",
+  "name": "Summarize documentation",
+  "version": "1.0.0",
+  "description": "Summarizes a documentation file into short bullet points for an AI coding agent.",
+  "category": "documentation",
+  "tags": ["docs", "summary"],
+  "compatibility": {
+    "universalSkills": "^1.0.0",
+    "agents": ["generic-skill-md", "generic-instruction-file"]
+  },
+  "instructions": "Read the provided documentation. Return five short bullet points. Do not invent facts that are not in the document.",
+  "input": {
+    "requires": ["document"],
+    "description": "A documentation file or text."
+  },
+  "output": {
+    "describes": "A short summary.",
+    "fields": ["bullets", "wordCount"]
+  },
+  "dependencies": {
+    "skills": [],
+    "capabilities": [],
+    "packages": []
+  },
+  "requiredCapabilities": [],
+  "permissions": ["project:read"],
+  "examples": [
+    {
+      "title": "README summary",
+      "input": "README.md",
+      "output": "Five bullet points."
+    }
+  ],
+  "runtime": { "type": "none", "verified": true },
+  "files": []
+}

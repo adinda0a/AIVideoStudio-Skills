@@ -16,6 +16,7 @@ import { socialSkills } from './social.js';
 import { aiSkills } from './ai.js';
 import { bridgeSkills } from './bridge.js';
 import { filmSkills } from './film.js';
+import { studioSkills } from './studio.js';
 import { systemSkills } from './system.js';
 
 export const BUILTIN_SKILLS: Skill[] = [
@@ -28,6 +29,7 @@ export const BUILTIN_SKILLS: Skill[] = [
   ...aiSkills,
   ...bridgeSkills,
   ...filmSkills,
+  ...studioSkills,
 ];
 
 export const BUILTIN_SOURCE = 'builtin:core';

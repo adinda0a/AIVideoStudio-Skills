@@ -29,9 +29,14 @@ export const EXPECTED_OUTPUT: Record<UniversalCommandKind, MediaOutputKind> = {
   animation: 'video',
   dialogue: 'audio',
   'voice-generation': 'audio',
+  'voice-conversion': 'audio',
+  'lip-sync': 'video',
   'music-generation': 'audio',
   'sound-effects': 'audio',
   'speech-to-text': 'text',
+  'background-removal': 'image',
+  'image-enhancement': 'image',
+  'video-enhancement': 'video',
   'video-editing': 'video',
   'subtitle-generation': 'subtitle',
   export: 'video',
@@ -90,6 +95,22 @@ export function validateCommand(command: UniversalCommand): string[] {
     case 'voice-generation':
     case 'dialogue':
       if (!text && !prompt) issues.push(`"${command.kind}" needs text to speak.`);
+      break;
+    case 'voice-conversion':
+      if (!command.audioUri) issues.push('"voice-conversion" needs an audioUri.');
+      break;
+    case 'lip-sync':
+      if (!command.videoUri) issues.push('"lip-sync" needs a videoUri.');
+      if (!command.audioUri) issues.push('"lip-sync" needs an audioUri.');
+      break;
+    case 'background-removal':
+      if (!command.imageUri && !command.videoUri) issues.push('"background-removal" needs an imageUri or videoUri.');
+      break;
+    case 'image-enhancement':
+      if (!command.imageUri) issues.push('"image-enhancement" needs an imageUri.');
+      break;
+    case 'video-enhancement':
+      if (!command.videoUri) issues.push('"video-enhancement" needs a videoUri.');
       break;
     case 'subtitle-generation':
       if (!command.audioUri && !command.videoUri) issues.push('"subtitle-generation" needs media.');

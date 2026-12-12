@@ -15,7 +15,11 @@ export type {
   CapabilityGap,
   ExportTarget,
   HostResponse,
+  JobPollingSpec,
   MediaOutputKind,
+  ProviderState,
+  ProviderStatusReport,
+  AdapterPricing,
   NormalizedMedia,
   UniversalCommand,
   UniversalCommandKind,
@@ -56,3 +60,4 @@ export type { HttpAdapterConfig } from './adapters/http.js';
 export { HostBridgeAdapter } from './adapters/host.js';
 export type { HostCapabilities, HostHandler } from './adapters/host.js';
 export { BRIDGE_PRESETS } from './adapters/presets.js';
+export { REAL_PROVIDER_PRESETS, PROVIDER_ENV_VARS } from './providers.js';

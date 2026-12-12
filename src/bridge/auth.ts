@@ -50,7 +50,12 @@ export class AuthResolver {
       case 'bearer':
         return { headers: { authorization: `Bearer ${value}` }, query: {} };
       case 'header':
-        return { headers: { [scheme.headerName.toLowerCase()]: value }, query: {} };
+        return {
+          headers: {
+            [scheme.headerName.toLowerCase()]: scheme.prefix ? `${scheme.prefix} ${value}` : value,
+          },
+          query: {},
+        };
       case 'query':
         return { headers: {}, query: { [scheme.paramName]: value } };
     }

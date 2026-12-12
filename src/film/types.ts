@@ -9,6 +9,15 @@
 
 import type { UniversalCommand, UniversalResult } from '../bridge/types.js';
 
+export type StoryStructure =
+  | 'three-act'
+  | 'hero-journey'
+  | 'episodic'
+  | 'nonlinear'
+  | 'short-film'
+  | 'feature-film'
+  | 'series-episode';
+
 export type FilmGenre =
   | 'anime'
   | 'cinematic-anime'
@@ -265,6 +274,7 @@ export interface Story {
   tone: string;
   genre: FilmGenre;
   styleId: FilmGenre;
+  structure: StoryStructure;
   beats: StoryBeat[];
   summary: string;
 }
@@ -315,6 +325,12 @@ export interface SceneGenerationRecord {
   adapterId?: string;
   result?: UniversalResult;
   error?: string;
+  /** Saved asset id after download. */
+  assetId?: string;
+  /** Timeline clip id after insertion. */
+  clipId?: string;
+  /** Provider job id. */
+  jobId?: string;
 }
 
 export interface SceneState {
@@ -399,6 +415,145 @@ export interface SceneGenerationPlan {
   continuityReference: string;
 }
 
+export interface WorldSetting {
+  location: string;
+  architecture: string;
+  landscape: string;
+  weather: string;
+  timeOfDay: string;
+  lighting: string;
+  color: string;
+  props: string[];
+  backgroundReferences: string[];
+}
+
+export interface DirectorPlanShot {
+  id: string;
+  sceneId: string;
+  shotId?: string;
+  index: number;
+  purpose: string;
+  objective: string;
+  emotion: string;
+  action: string;
+  characters: string[];
+  durationSeconds: number;
+  camera: CameraPlan;
+  lighting: LightingDesign;
+  palette: ColorPalette;
+  visualPrompt: string;
+  continuityReference: string;
+}
+
+export interface DirectorPlan {
+  id: string;
+  filmId?: string;
+  sceneId?: string;
+  title?: string;
+  summary: string;
+  objective: string;
+  emotion: string;
+  intensity: number;
+  previousSceneId?: string;
+  nextSceneId?: string;
+  shots: DirectorPlanShot[];
+  createdAt: string;
+  editable: boolean;
+}
+
+export interface ActionChoreographyStep {
+  id: string;
+  order: number;
+  characterIds: string[];
+  action: string;
+  direction: string;
+  position: string;
+  interaction: string;
+  cameraMovement: CameraMovement;
+  durationSeconds: number;
+}
+
+export interface ActionChoreography {
+  id: string;
+  sceneId: string;
+  shotId?: string;
+  steps: ActionChoreographyStep[];
+  transitions: string[];
+  summary: string;
+}
+
+export type DirectorReviewStatus = 'PASS' | 'WARNING' | 'FAILED' | 'NEEDS_REVIEW';
+
+export interface DirectorReviewIssue {
+  code: string;
+  severity: 'info' | 'warning' | 'error';
+  message: string;
+  sceneId?: string;
+  shotId?: string;
+  recommendation?: string;
+}
+
+export interface DirectorReviewReport {
+  id: string;
+  status: DirectorReviewStatus;
+  ok: boolean;
+  issues: DirectorReviewIssue[];
+  recommendations: string[];
+  checkedAt: string;
+  stage?: FilmStage;
+}
+
+export interface WorldState {
+  location: string;
+  weather: string;
+  timeOfDay: string;
+  lighting: string;
+  props: string[];
+  conditions: string[];
+}
+
+export interface SceneContinuityReport {
+  ok: boolean;
+  issues: string[];
+  sceneId?: string;
+  previousSceneId?: string;
+}
+
+export interface CreativeSuggestion {
+  id: string;
+  kind: 'tension' | 'transition' | 'pacing' | 'angle' | 'reaction' | 'composition' | 'development';
+  message: string;
+  sceneId?: string;
+  shotId?: string;
+  requiresApproval: boolean;
+}
+
+export interface ExecutionRecord {
+  id: string;
+  filmId: string;
+  sceneId?: string;
+  shotId?: string;
+  status: 'queued' | 'processing' | 'downloading' | 'completed' | 'failed' | 'pending';
+  adapterId?: string;
+  jobId?: string;
+  assetId?: string;
+  clipId?: string;
+  error?: string;
+  startedAt: string;
+  finishedAt?: string;
+}
+
+export interface SceneRevisionRecord {
+  id: string;
+  filmId: string;
+  sceneId: string;
+  shotId?: string;
+  instruction: string;
+  changes: string[];
+  createdAt: string;
+  approved: boolean;
+}
+
 export interface FilmProject {
   schemaVersion: number;
   id: string;
@@ -422,5 +577,12 @@ export interface FilmProject {
   audio?: AudioPlan;
   quality?: QualityReport;
   export?: ExportPlan;
+  world?: WorldSetting;
+  worldState?: WorldState;
+  directorPlans?: DirectorPlan[];
+  choreographies?: ActionChoreography[];
+  reviewReports?: DirectorReviewReport[];
+  executionRecords?: ExecutionRecord[];
+  revisionHistory?: SceneRevisionRecord[];
   history: FilmHistoryEntry[];
 }

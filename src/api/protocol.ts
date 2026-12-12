@@ -11,6 +11,10 @@ import type { ExecutionPolicy, ExecutionRecord, ParamValues } from '../core/type
 import type { PlanStep } from '../core/engine.js';
 import type { UniversalCommand } from '../bridge/types.js';
 import { FilmError } from '../film/errors.js';
+import { AssetError } from '../assets/registry.js';
+import { StudioError } from '../studio/pipeline.js';
+import { BridgeError } from '../bridge/errors.js';
+import { PROVIDER_ENV_VARS } from '../bridge/providers.js';
 import type { FilmStage, FilmGenre } from '../film/types.js';
 
 export interface ApiResponse {
@@ -80,6 +84,9 @@ async function route(
         hostCapabilities: manager.dependencies.hostCapabilitiesList(),
         adapters: manager.bridge.catalog().adapters.length,
         configuredAdapters: manager.bridge.catalog().configured.length,
+        providers: manager.bridge.providerStatuses().length,
+        assets: (await manager.assets.list(1000)).length,
+        jobs: (await manager.jobs.list(1000)).length,
       },
     };
   }
@@ -161,6 +168,14 @@ async function route(
 
   if (segments[0] === 'api' && segments[1] === 'film') {
     return routeFilm(manager, method, segments, body);
+  }
+
+  if (segments[0] === 'api' && (segments[1] === 'providers' || segments[1] === 'jobs' || segments[1] === 'assets')) {
+    return routeStudioAssets(manager, method, segments, url, body);
+  }
+
+  if (segments[0] === 'api' && (segments[1] === 'studio' || segments[1] === 'assistant')) {
+    return routeStudio(manager, method, segments, body);
   }
 
   return { status: 404, body: { ok: false, status: 'not_found', message: `No route for ${method} ${url.pathname}` } };
@@ -451,6 +466,231 @@ function httpStatusFor(outcome: CommandOutcome): number {
     default:
       return 422;
   }
+}
+
+async function routeStudioAssets(
+  manager: AIVideoStudioSkills,
+  method: string,
+  segments: string[],
+  url: URL,
+  body: unknown,
+): Promise<ApiResponse> {
+  const area = segments[1];
+  const id = segments[2] ? decodeURIComponent(segments[2]) : '';
+  const action = segments[3];
+  const input = (body ?? {}) as Record<string, unknown>;
+  try {
+    if (area === 'providers') {
+      if (method === 'GET' && !id) {
+        return {
+          status: 200,
+          body: {
+            ok: true,
+            providers: manager.bridge.providerStatuses(),
+            env: PROVIDER_ENV_VARS,
+            costs: manager.bridge.costSummary(),
+            catalog: manager.bridge.catalog(),
+          },
+        };
+      }
+      if (method === 'POST' && id && action === 'probe') {
+        const report = await manager.bridge.probe(id);
+        return { status: 200, body: { ok: report.verified, provider: report } };
+      }
+      return { status: 404, body: { ok: false, status: 'not_found', message: 'No provider route.' } };
+    }
+
+    if (area === 'jobs') {
+      if (method === 'GET' && !id) {
+        const limit = Number(url.searchParams.get('limit') ?? 20);
+        return { status: 200, body: { ok: true, jobs: await manager.jobs.list(Number.isFinite(limit) ? limit : 20) } };
+      }
+      if (method === 'POST' && !id) {
+        if (!input.kind) {
+          return { status: 400, body: { ok: false, status: 'bad_request', message: 'Send a command with a "kind".' } };
+        }
+        const job = await manager.jobs.create(input as never, {
+          ...(typeof input.adapterId === 'string' ? { adapterId: input.adapterId } : {}),
+        });
+        const submitted = await manager.jobs.submit(job.id);
+        return {
+          status: submitted.status === 'FAILED' ? 422 : 202,
+          body: { ok: submitted.status !== 'FAILED', status: submitted.status, job: submitted },
+        };
+      }
+      if (id === 'resume' && method === 'POST') {
+        const resumed = await manager.studio.resume();
+        return { status: 200, body: { ok: true, ...resumed } };
+      }
+      if (method === 'GET' && id) {
+        const job = await manager.jobs.get(id);
+        if (!job) return { status: 404, body: { ok: false, status: 'not_found', message: `Job "${id}" not found.` } };
+        return { status: 200, body: { ok: true, job } };
+      }
+      if (method === 'POST' && id && action === 'cancel') {
+        return { status: 200, body: { ok: true, job: await manager.jobs.cancel(id) } };
+      }
+      if (method === 'POST' && id && action === 'webhook') {
+        return { status: 200, body: { ok: true, job: await manager.jobs.applyWebhook(id, input) } };
+      }
+      if (method === 'POST' && id && action === 'wait') {
+        return {
+          status: 200,
+          body: { ok: true, job: await manager.jobs.run(id, { pollIntervalMs: 50 }) },
+        };
+      }
+      return { status: 404, body: { ok: false, status: 'not_found', message: 'No job route.' } };
+    }
+
+    if (method === 'GET' && id === 'missing') {
+      return { status: 200, body: { ok: true, assets: await manager.assets.missing() } };
+    }
+    if (method === 'GET' && !id) {
+      const query = url.searchParams.get('q');
+      const assets = query ? await manager.assets.search(query) : await manager.assets.list(100);
+      return { status: 200, body: { ok: true, assets } };
+    }
+    if (method === 'POST' && !id) {
+      if (typeof input.url === 'string') {
+        const asset = await manager.assets.download(input.url, {
+          ...(typeof input.label === 'string' ? { label: input.label } : {}),
+          ...(Array.isArray(input.tags) ? { tags: input.tags.map(String) } : {}),
+        });
+        return { status: 201, body: { ok: true, asset } };
+      }
+      if (typeof input.path === 'string') {
+        const asset = await manager.assets.importFile(input.path, {
+          ...(typeof input.label === 'string' ? { label: input.label } : {}),
+          ...(Array.isArray(input.tags) ? { tags: input.tags.map(String) } : {}),
+        });
+        return { status: 201, body: { ok: true, asset } };
+      }
+      return { status: 400, body: { ok: false, status: 'bad_request', message: 'Send {"path": "..."} or {"url": "..."}.' } };
+    }
+    if (method === 'GET' && id) {
+      return { status: 200, body: { ok: true, asset: await manager.assets.get(id) } };
+    }
+    if (method === 'POST' && id && action === 'rename') {
+      return { status: 200, body: { ok: true, asset: await manager.assets.rename(id, String(input.label ?? '')) } };
+    }
+    if (method === 'POST' && id && action === 'duplicate') {
+      return {
+        status: 201,
+        body: { ok: true, asset: await manager.assets.duplicate(id, typeof input.label === 'string' ? input.label : undefined) },
+      };
+    }
+    if (method === 'POST' && id && action === 'relink') {
+      if (typeof input.path !== 'string') {
+        return { status: 400, body: { ok: false, status: 'bad_request', message: 'Send {"path": "..."}.' } };
+      }
+      return { status: 200, body: { ok: true, asset: await manager.assets.relink(id, input.path) } };
+    }
+    if (method === 'POST' && id && action === 'delete') {
+      return {
+        status: 200,
+        body: { ok: true, ...(await manager.assets.delete(id, { approved: input.approved === true })) },
+      };
+    }
+    return { status: 404, body: { ok: false, status: 'not_found', message: 'No asset route.' } };
+  } catch (error) {
+    return studioErrorResponse(error);
+  }
+}
+
+async function routeStudio(
+  manager: AIVideoStudioSkills,
+  method: string,
+  segments: string[],
+  body: unknown,
+): Promise<ApiResponse> {
+  if (method !== 'POST') {
+    return { status: 405, body: { ok: false, status: 'method_not_allowed', message: 'Use POST.' } };
+  }
+  const input = (body ?? {}) as Record<string, unknown>;
+  try {
+    if (segments[1] === 'assistant') {
+      const text = typeof input.text === 'string' ? input.text.trim() : '';
+      if (text.length === 0) {
+        return { status: 400, body: { ok: false, status: 'bad_request', message: 'Send {"text": "..."}.' } };
+      }
+      if (segments[2] === 'plan') {
+        return { status: 200, body: { ok: true, plan: manager.assistant.plan(text) } };
+      }
+      const result = await manager.assistant.command(text, {
+        ...(input.approved !== undefined ? { approved: input.approved === true } : {}),
+        ...(Array.isArray(input.clipIds) ? { clipIds: input.clipIds.map(String) } : {}),
+      });
+      return {
+        status: result.status === 'rejected' ? 422 : result.status === 'approval_required' ? 202 : 200,
+        body: { ok: result.status === 'executed', ...result },
+      };
+    }
+
+    if (segments[2] === 'plan') {
+      return {
+        status: 200,
+        body: { ok: true, ...manager.studio.plan(input as never) },
+      };
+    }
+    if (segments[2] === 'resume') {
+      return { status: 200, body: { ok: true, ...(await manager.studio.resume()) } };
+    }
+    if (segments[2] === 'generate') {
+      if (typeof input.prompt !== 'string' || input.prompt.trim().length < 3) {
+        return { status: 400, body: { ok: false, status: 'bad_request', message: 'Send {"prompt": "..."}.' } };
+      }
+      const result = await manager.studio.produce(input as never);
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          status: result.status,
+          message: result.message,
+          adapterId: result.adapterId,
+          jobId: result.job.id,
+          asset: result.asset,
+          clipId: result.clipId,
+          limitations: result.limitations,
+          project: result.project,
+        },
+      };
+    }
+    return { status: 404, body: { ok: false, status: 'not_found', message: 'No studio route.' } };
+  } catch (error) {
+    return studioErrorResponse(error);
+  }
+}
+
+function studioErrorResponse(error: unknown): ApiResponse {
+  if (error instanceof StudioError) {
+    const status = error.studioCode === 'JOB_FAILED' || error.studioCode === 'NO_CAPABLE_ADAPTER' ? 422 : 400;
+    return {
+      status,
+      body: {
+        ok: false,
+        status: 'studio_error',
+        error: { code: error.studioCode, message: error.message, details: error.details },
+      },
+    };
+  }
+  if (error instanceof AssetError) {
+    const status =
+      error.assetCode === 'ASSET_NOT_FOUND' ? 404 : error.assetCode === 'ASSET_APPROVAL_REQUIRED' ? 409 : 422;
+    return {
+      status,
+      body: { ok: false, status: 'asset_error', error: { code: error.assetCode, message: error.message, details: error.details } },
+    };
+  }
+  if (error instanceof BridgeError) {
+    return {
+      status: error.bridgeCode === 'ADAPTER_NOT_FOUND' ? 404 : 422,
+      body: { ok: false, status: 'provider_error', error: { code: error.bridgeCode, message: error.message, details: error.details } },
+    };
+  }
+  return {
+    status: 500,
+    body: { ok: false, status: 'error', message: error instanceof Error ? error.message : String(error) },
+  };
 }
 
 export function outcomeToBody(outcome: CommandOutcome): Record<string, unknown> {

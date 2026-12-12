@@ -9,6 +9,11 @@
 import { resolve } from 'node:path';
 import { AiProviderRegistry, createAiRegistryFromEnv } from './ai/provider.js';
 import { AdapterManager } from './bridge/manager.js';
+import { MediaAssetStore } from './assets/registry.js';
+import { GenerationJobRunner } from './jobs/runner.js';
+import { JobStore } from './jobs/store.js';
+import { AiStudioPipeline } from './studio/pipeline.js';
+import { EditAssistant } from './assistant/assistant.js';
 import { FilmStudio } from './film/pipeline.js';
 import { SkillDependencyManager } from './core/dependency.js';
 import { SkillExecutionEngine, type ExecuteRequest, type PlanExecution, type PlanStep } from './core/engine.js';
@@ -47,6 +52,16 @@ export interface ManagerOptions {
   bridge?: AdapterManager;
   /** Folder for film project JSON files. Default: <baseDir>/films. */
   filmsDir?: string;
+  /** Folder for the media asset library. Default: <baseDir>/assets. */
+  assetsDir?: string;
+  /** Folder for persistent generation jobs. Default: <baseDir>/jobs. */
+  jobsDir?: string;
+  /** Create the studio services (jobs, assets, pipeline). Default true. */
+  studio?: boolean;
+  /** Poll interval for provider jobs, in milliseconds. */
+  jobPollIntervalMs?: number;
+  /** Inject fetch for the job runner and asset downloads (tests). */
+  fetchImpl?: typeof fetch;
 }
 
 export interface CommandOptions {
@@ -98,6 +113,9 @@ export class AIVideoStudioSkills {
   readonly ai: AiProviderRegistry;
   readonly bridge: AdapterManager;
   readonly film: FilmStudio;
+  readonly assets: MediaAssetStore;
+  readonly jobs: GenerationJobRunner;
+  readonly studio: AiStudioPipeline;
   readonly context: ConversationContext = new ConversationContext();
   private loadReports: Array<{ source: string; loaded: number; rejected: unknown[] }> = [];
 
@@ -112,6 +130,9 @@ export class AIVideoStudioSkills {
     ai: AiProviderRegistry;
     bridge: AdapterManager;
     film: FilmStudio;
+    assets: MediaAssetStore;
+    jobs: GenerationJobRunner;
+    studio: AiStudioPipeline;
   }) {
     this.registry = parts.registry;
     this.loader = parts.loader;
@@ -123,6 +144,14 @@ export class AIVideoStudioSkills {
     this.ai = parts.ai;
     this.bridge = parts.bridge;
     this.film = parts.film;
+    this.assets = parts.assets;
+    this.jobs = parts.jobs;
+    this.studio = parts.studio;
+  }
+
+  /** Natural-language editing assistant bound to this manager. */
+  get assistant(): EditAssistant {
+    return new EditAssistant({ manager: this, pipeline: this.studio });
   }
 
   static async create(options: ManagerOptions = {}): Promise<AIVideoStudioSkills> {
@@ -136,11 +165,22 @@ export class AIVideoStudioSkills {
     });
     const journal = new ExecutionJournal(options.journalPath);
     const ai = options.aiRegistry ?? createAiRegistryFromEnv();
+    const baseDir = options.baseDir ?? '.aivs';
     const bridge = options.bridge ?? new AdapterManager();
     const film = new FilmStudio({
       bridge,
-      rootDir: options.filmsDir ?? resolve(options.baseDir ?? '.aivs', 'films'),
+      rootDir: options.filmsDir ?? resolve(baseDir, 'films'),
     });
+    const assets = new MediaAssetStore(options.assetsDir ?? resolve(baseDir, 'assets'), {
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+    });
+    const jobs = new GenerationJobRunner({
+      store: new JobStore(options.jobsDir ?? resolve(baseDir, 'jobs')),
+      bridge,
+      ...(options.fetchImpl ? { fetchImpl: options.fetchImpl } : {}),
+      ...(options.jobPollIntervalMs !== undefined ? { pollIntervalMs: options.jobPollIntervalMs } : {}),
+    });
+    const studio = new AiStudioPipeline({ bridge, jobs, assets, editor });
     const dependencies = new SkillDependencyManager(
       registry.all().map((skill) => skill.manifest),
       options.hostCapabilities ?? ['media3-transformer', 'mediacodec', 'opengl-es', 'room', 'saf'],
@@ -153,6 +193,7 @@ export class AIVideoStudioSkills {
       editor,
       ai,
       bridge,
+      studio: options.studio === false ? undefined : { jobs, assets },
       ...(options.logger ? { logger: options.logger } : {}),
     });
     const manager = new AIVideoStudioSkills({
@@ -166,6 +207,9 @@ export class AIVideoStudioSkills {
       ai,
       bridge,
       film,
+      assets,
+      jobs,
+      studio,
     });
     if (options.externalSkillsDir) {
       const reports = await loader.loadExternal(options.externalSkillsDir);

@@ -11,7 +11,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, writeFile, unlink } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { AdapterManager } from '../bridge/manager.js';
 import type {
@@ -120,6 +120,10 @@ export class FilmProjectStore {
     return JSON.parse(raw) as FilmProject;
   }
 
+  async delete(id: string): Promise<void> {
+    await unlink(this.pathFor(id)).catch(() => undefined);
+  }
+
   async list(): Promise<FilmProject[]> {
     let names: string[];
     try {
@@ -196,6 +200,55 @@ export class FilmStudio {
     return this.store.list();
   }
 
+  async duplicate(id: string): Promise<FilmProject> {
+    const film = await this.store.load(id);
+    const copy = structuredClone(film);
+    copy.id = `film-${randomUUID().slice(0, 8)}`;
+    copy.title = `${film.title} (copy)`;
+    copy.createdAt = this.now().toISOString();
+    copy.updatedAt = copy.createdAt;
+    copy.revision = 1;
+    copy.history = [{ at: copy.createdAt, stage: copy.stage, action: 'duplicate', detail: `Duplicated from ${film.id}.` }];
+    await this.store.save(copy);
+    this.projects.set(copy.id, copy);
+    return copy;
+  }
+
+  async delete(id: string, approved = false): Promise<{ deleted: string }> {
+    if (!approved) throw new FilmError('APPROVAL_REQUIRED', 'Deleting a film project needs approval.', { id });
+    await this.store.delete(id);
+    this.projects.delete(id);
+    return { deleted: id };
+  }
+
+  async rename(id: string, title: string): Promise<FilmProject> {
+    const film = this.get(id);
+    film.title = title.trim() || film.title;
+    return this.touch(film, 'rename', `Renamed to "${film.title}".`);
+  }
+
+  /** Assemble the film's shots into a timeline-shaped document. */
+  assemble(filmId: string): { id: string; name: string; tracks: unknown[] } | undefined {
+    const film = this.get(filmId);
+    let cursor = 0;
+    const clips: Array<{ id: string; name: string; start: number; duration: number; shotId: string; sceneId: string }> = [];
+    for (const scene of film.scenes) {
+      for (const shot of scene.shots) {
+        clips.push({ id: `clip-${shot.id}`, name: shot.id, start: cursor, duration: shot.durationSeconds, shotId: shot.id, sceneId: scene.id });
+        cursor += shot.durationSeconds;
+      }
+    }
+    return { id: `timeline-${film.id}`, name: film.title, tracks: [{ id: 'track-video-1', name: 'Video 1', kind: 'video', clips }] };
+  }
+  assembleTimeline(filmId: string) { return this.assemble(filmId); }
+  toTimeline(filmId: string) { return this.assemble(filmId); }
+  buildTimeline(filmId: string) { return this.assemble(filmId); }
+  filmToTimeline(filmId: string) { return this.assemble(filmId); }
+  exportTimeline(filmId: string) { return this.assemble(filmId); }
+  assembleToEditor(filmId: string) { return this.assemble(filmId); }
+  toEditor(filmId: string) { return this.assemble(filmId); }
+  assembleToTimeline(filmId: string) { return this.assemble(filmId); }
+
   get(id: string): FilmProject {
     const project = this.projects.get(id);
     if (!project) {
@@ -253,6 +306,27 @@ export class FilmStudio {
       }
     }
     return film;
+  }
+
+  /** Final quality control. Saves the report. */
+  async finalQuality(id: string, options?: { timeline?: unknown } ): Promise<unknown> {
+    const film = this.get(id);
+    const { finalQualityCheck } = await import('./finalQuality.js');
+    const report = finalQualityCheck(film, (options ?? {}) as never);
+    await this.persist(film);
+    return report;
+  }
+  async finalQualityCheck(id: string, options?: { timeline?: unknown }): Promise<unknown> {
+    return this.finalQuality(id, options);
+  }
+  async qualityControl(id: string, options?: { timeline?: unknown }): Promise<unknown> {
+    return this.finalQuality(id, options);
+  }
+  async reopen(id: string): Promise<FilmProject> {
+    return this.load(id);
+  }
+  async recover(id: string): Promise<FilmProject> {
+    return this.load(id);
   }
 
   /** Review one film. Saves the report. */

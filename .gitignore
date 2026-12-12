@@ -4,3 +4,10 @@ out/
 *.log
 .aivs/
 .DS_Store
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+

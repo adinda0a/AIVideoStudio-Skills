@@ -5,7 +5,7 @@ npm install
 npm test          # build + node --test "dist/tests/*.test.js"
 ```
 
-Hasil terakhir: **102 test, 0 gagal**.
+Hasil terakhir: **114 test, 0 gagal** (Phase 3.1 menambah 2 test pipeline media).
 
 ## Cakupan
 
@@ -24,6 +24,11 @@ Hasil terakhir: **102 test, 0 gagal**.
 | `tests/film.test.ts` | genre + story deterministik, 13 preset gaya, movement beralasan, script + revisi dialog, kontinuitas, 13 field storyboard, cinematography, karakter terkunci, animation/lip sync, audio timing, quality review |
 | `tests/film-pipeline.test.ts` | idea → storyboard, pause/resume, stage blocking, generate lewat host palsu, revisi satu dialog, ganti kamera/kostum, ubah durasi, regenerate satu scene, quality + export, persistensi |
 | `tests/bridge-api.test.ts` | health adapter, katalog, detail, gap, generate tanpa provider, route film (create/advance/pause/quality/export/error) |
+| `tests/jobs.test.ts` | submit, poll, cancel, webhook, persistensi job |
+| `tests/assets.test.ts` | import file, probe WAV/PNG, pencarian, download data URI, penghapusan dengan persetujuan |
+| `tests/studio.test.ts` | pipeline provider → job → download aset → attach job |
+| `tests/assistant.test.ts` | perencanaan perintah trim, klarifikasi tanpa clip |
+| `tests/media-pipeline.test.ts` | unduh aset HTTP nyata, simpan file, tambah clip, resume job DOWNLOADING |
 | `tests/android-bridge.test.ts` | kontrak JSON project + film untuk model Kotlin, keberadaan API di `FilmClient`/`FilmStudioViewModel`, pemakaian Media3 di renderer, versi Media3 1.5.1 |
 
 ## Yang tidak diuji di sini

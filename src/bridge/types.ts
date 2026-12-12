@@ -19,9 +19,14 @@ export type UniversalCommandKind =
   | 'animation'
   | 'dialogue'
   | 'voice-generation'
+  | 'voice-conversion'
+  | 'lip-sync'
   | 'music-generation'
   | 'sound-effects'
   | 'speech-to-text'
+  | 'background-removal'
+  | 'image-enhancement'
+  | 'video-enhancement'
   | 'video-editing'
   | 'subtitle-generation'
   | 'export';
@@ -38,9 +43,14 @@ export const UNIVERSAL_COMMAND_KINDS: UniversalCommandKind[] = [
   'animation',
   'dialogue',
   'voice-generation',
+  'voice-conversion',
+  'lip-sync',
   'music-generation',
   'sound-effects',
   'speech-to-text',
+  'background-removal',
+  'image-enhancement',
+  'video-enhancement',
   'video-editing',
   'subtitle-generation',
   'export',
@@ -61,9 +71,14 @@ export const COMMAND_REQUIRES: Record<UniversalCommandKind, CommandInputKind[]> 
   animation: ['text'],
   dialogue: ['text'],
   'voice-generation': ['text'],
+  'voice-conversion': ['audio', 'text'],
+  'lip-sync': ['video', 'audio'],
   'music-generation': ['text'],
   'sound-effects': ['text'],
   'speech-to-text': ['audio'],
+  'background-removal': ['image', 'video'],
+  'image-enhancement': ['image'],
+  'video-enhancement': ['video'],
   'video-editing': ['project'],
   'subtitle-generation': ['audio', 'video'],
   export: ['project'],
@@ -173,7 +188,7 @@ export type AdapterTransport = 'http' | 'host' | 'custom';
 export type AdapterAuthScheme =
   | { type: 'none' }
   | { type: 'bearer'; envVar: string }
-  | { type: 'header'; headerName: string; envVar: string }
+  | { type: 'header'; headerName: string; envVar: string; /** For example "Token" or "Key". */ prefix?: string }
   | { type: 'query'; paramName: string; envVar: string };
 
 export interface AdapterManifest {
@@ -190,6 +205,80 @@ export interface AdapterManifest {
   /** True when the adapter needs no network and runs in the host process. */
   local?: boolean;
   notes?: string;
+  /** True when the vendor answers with raw bytes, not JSON. */
+  binary?: boolean;
+  /** How to follow an asynchronous provider job. Absent when the vendor has no job API. */
+  job?: JobPollingSpec;
+  /** Cheap authenticated endpoint used to prove the key works. */
+  healthUrl?: string;
+  /** Published price hints. Not a quote and not billing. */
+  pricing?: AdapterPricing;
+  /** How long a provider job may take before the job system marks it TIMEOUT. */
+  jobTimeoutSeconds?: number;
+}
+
+export interface AdapterPricing {
+  /** US dollars for one request. */
+  usdPerRequest?: number;
+  /** US dollars for each second of generated video. */
+  usdPerSecond?: number;
+  /** US dollars for each 1000 characters of speech. */
+  usdPerThousandCharacters?: number;
+  currency?: 'USD';
+}
+
+/**
+ * Declarative description of a vendor job API. The job runner reads it; the
+ * adapter only says where the endpoints are. New vendors stay configuration.
+ */
+export interface JobPollingSpec {
+  /** Path with {jobId}, for example "/v1/predictions/{jobId}". */
+  statusPath: string;
+  method?: 'GET' | 'POST';
+  /** Path of the status string in the payload. */
+  statusPathInBody?: string;
+  /** Values that mean the job finished with a result. */
+  successValues: string[];
+  /** Values that mean the job failed. */
+  failureValues: string[];
+  /** Values that mean the job is still working. */
+  workingValues: string[];
+  /** Paths to the finished asset URL, tried in order. */
+  uriPaths?: string[];
+  /** Paths to the finished text (transcription). */
+  textPaths?: string[];
+  /** Path to a 0-100 progress value. */
+  progressPath?: string;
+  /** Optional cancel endpoint. */
+  cancel?: { path: string; method: 'POST' | 'DELETE' };
+  /** Optional webhook field name that the provider accepts in the create body. */
+  webhookField?: string;
+}
+
+/**
+ * Provider lifecycle. "configured" only means the settings exist. It does not
+ * mean the key works or that the vendor answered.
+ */
+export type ProviderState =
+  | 'not_configured'
+  | 'configured'
+  | 'authenticated'
+  | 'available'
+  | 'generating'
+  | 'completed'
+  | 'failed'
+  | 'unsupported'
+  | 'quota_exceeded';
+
+export interface ProviderStatusReport {
+  adapterId: string;
+  state: ProviderState;
+  configured: boolean;
+  missing: string[];
+  /** True only after a real authenticated probe succeeded. */
+  verified: boolean;
+  detail?: string;
+  checkedAt?: string;
 }
 
 export interface AdapterConfigStatus {
@@ -206,9 +295,14 @@ export interface NormalizedMedia {
   width?: number;
   height?: number;
   durationSeconds?: number;
+  fps?: number;
+  codec?: string;
+  bytes?: number;
   text?: string;
   /** Provider job id for asynchronous generation. */
   jobId?: string;
+  /** Provider status string, when it reports one. */
+  providerStatus?: string;
   /** True when the provider will deliver the final asset later. */
   pending?: boolean;
 }
@@ -217,6 +311,8 @@ export interface UniversalResult {
   adapterId: string;
   command: UniversalCommandKind;
   media: NormalizedMedia;
+  /** Provider progress 0-100, when it reports one. */
+  progress?: number;
   /** Provider model or engine name, when the provider reports one. */
   model?: string;
   /** Fields the adapter could not map, kept for debugging. */
@@ -262,8 +358,8 @@ export interface BridgeAdapter {
   translate(command: UniversalCommand, context: AdapterContext): AdapterCall;
   /** Turn the provider payload into the universal shape. */
   normalize(raw: unknown, command: UniversalCommand): UniversalResult;
-  /** Optional health probe. */
-  health?(): Promise<{ ok: boolean; detail?: string }>;
+  /** Optional real health probe. */
+  health?(): Promise<{ ok: boolean; detail?: string; state?: 'authenticated' | 'quota_exceeded' }>;
 }
 
 export interface BridgeExecutionVerification {

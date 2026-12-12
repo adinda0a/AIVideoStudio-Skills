@@ -25,6 +25,16 @@ Semua respons JSON. CORS terbuka untuk pengembangan lokal.
 | GET | `/api/bridge/capabilities?command=text-to-video` | Ranking adapter + gap |
 | GET | `/api/bridge/executions?limit=20` | Log eksekusi bridge terakhir (tanpa kunci) |
 | POST | `/api/bridge/command` | Jalankan perintah universal |
+| GET | `/api/providers` | Status provider nyata, env yang dibutuhkan, biaya |
+| POST | `/api/providers/{id}/probe` | Uji kunci provider secara nyata |
+| GET/POST | `/api/jobs` | Daftar / buat+submit job asynchronous |
+| GET/POST | `/api/jobs/{id}` | Status job; cancel / webhook / wait |
+| GET/POST | `/api/assets` | Daftar / impor / unduh aset |
+| GET/POST | `/api/assets/{id}` | Detail, rename, duplicate, relink, delete |
+| POST | `/api/studio/plan` | Rencana AI generation tanpa menjalankan |
+| POST | `/api/studio/generate` | Jalankan pipeline AI → aset → timeline |
+| POST | `/api/studio/resume` | Lanjutkan job yang belum selesai |
+| POST | `/api/assistant` / `/api/assistant/plan` | Asisten edit bahasa alami |
 | GET | `/api/film` | Daftar project film |
 | POST | `/api/film` | Buat project film dari ide |
 | GET | `/api/film/{id}` | Dokumen film |

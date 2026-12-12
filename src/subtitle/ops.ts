@@ -145,6 +145,46 @@ export function normalizeCues(project: Project, duration: number): { fixed: numb
   return { fixed };
 }
 
+export interface SubtitleValidationResult {
+  valid: boolean;
+  issues: string[];
+  cueCount: number;
+}
+
+export function validateSubtitles(project: Project, duration?: number): SubtitleValidationResult {
+  const issues: string[] = [];
+  const cues = project.subtitles.cues;
+  for (const cue of cues) {
+    if (cue.end <= cue.start) issues.push(`Cue ${cue.id} has end <= start.`);
+    if (cue.text.trim().length === 0) issues.push(`Cue ${cue.id} is empty.`);
+    if (cue.start < 0) issues.push(`Cue ${cue.id} starts before zero.`);
+  }
+  const sorted = [...cues].sort((a, b) => a.start - b.start);
+  for (let i = 0; i < sorted.length - 1; i++) {
+    if (sorted[i]!.end > sorted[i + 1]!.start) {
+      issues.push(`Cues ${sorted[i]!.id} and ${sorted[i + 1]!.id} overlap.`);
+    }
+  }
+  if (duration !== undefined) {
+    for (const cue of cues) {
+      if (cue.end > duration + 0.001) issues.push(`Cue ${cue.id} ends after the duration.`);
+    }
+  }
+  return { valid: issues.length === 0, issues, cueCount: cues.length };
+}
+
+export function validateSubtitle(project: Project, duration?: number): SubtitleValidationResult {
+  return validateSubtitles(project, duration);
+}
+
+export function subtitleValidation(project: Project, duration?: number): SubtitleValidationResult {
+  return validateSubtitles(project, duration);
+}
+
+export function checkSubtitles(project: Project, duration?: number): SubtitleValidationResult {
+  return validateSubtitles(project, duration);
+}
+
 function sortCues(project: Project): void {
   project.subtitles.cues.sort((a, b) => a.start - b.start);
 }

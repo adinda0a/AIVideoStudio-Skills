@@ -22,6 +22,8 @@ import {
 import { BridgeError, isBridgeError, mapHttpStatus } from './errors.js';
 import { HttpBridgeAdapter } from './adapters/http.js';
 import { BRIDGE_PRESETS } from './adapters/presets.js';
+import { REAL_PROVIDER_PRESETS } from './providers.js';
+import { AuthResolver } from './auth.js';
 import { HostBridgeAdapter, type HostHandler } from './adapters/host.js';
 import { AdapterLoader, AdapterRegistry, type AdapterCatalog } from './registry.js';
 import { runWithTimeout, withRetry } from './retry.js';
@@ -31,6 +33,8 @@ import type {
   BridgeAdapter,
   BridgeExecution,
   BridgeExecutionVerification,
+  ProviderState,
+  ProviderStatusReport,
   UniversalCommand,
   UniversalResult,
 } from './types.js';
@@ -45,6 +49,8 @@ export interface AdapterManagerOptions {
   host?: HostBridgeAdapter;
   /** Load the built-in presets. Default true. */
   presets?: boolean;
+  /** Load the documented vendor presets. Default true. */
+  realProviders?: boolean;
   /** Called after every execution, for a JSONL log or metrics. */
   onExecution?: (execution: BridgeExecution) => void | Promise<void>;
 }
@@ -78,9 +84,37 @@ export class AdapterManager {
     this.hostAdapter = options.host ?? new HostBridgeAdapter();
 
     if (options.registry === undefined && options.presets !== false) {
-      new AdapterLoader(this.registry, this.env).loadDefinitions('preset:bridge', BRIDGE_PRESETS);
+      const loader = new AdapterLoader(this.registry, this.env);
+      loader.loadDefinitions('preset:bridge', BRIDGE_PRESETS);
+      if (options.realProviders !== false) {
+        loader.loadDefinitions('preset:providers', REAL_PROVIDER_PRESETS);
+      }
       this.registry.register(this.hostAdapter);
     }
+  }
+
+  /** Auth headers for a vendor job call. Values never leave the process. */
+  authHeaders(adapterId: string): Record<string, string> {
+    const adapter = this.registry.require(adapterId);
+    return new AuthResolver(this.env).resolve(adapter.manifest.auth, adapterId).headers;
+  }
+
+  /**
+   * Build a provider job URL from the manifest polling spec. Throws when the
+   * adapter has no job API, so the caller can report that limit.
+   */
+  jobUrl(adapterId: string, jobId: string, kind: 'status' | 'cancel'): string {
+    const adapter = this.registry.require(adapterId);
+    const spec = adapter.manifest.job;
+    if (!spec) throw new BridgeError('UNSUPPORTED_COMMAND', `Adapter "${adapterId}" has no job API.`, { adapterId });
+    const path = kind === 'cancel' ? spec.cancel?.path : spec.statusPath;
+    if (!path) throw new BridgeError('UNSUPPORTED_COMMAND', `Adapter "${adapterId}" has no cancel endpoint.`, { adapterId });
+    const base = typeof (adapter as unknown as { baseUrl?: () => string }).baseUrl === 'function'
+      ? (adapter as unknown as { baseUrl: () => string }).baseUrl()
+      : '';
+    if (!base) throw new BridgeError('PROVIDER_UNAVAILABLE', `Adapter "${adapterId}" has no base URL for job calls.`, { adapterId });
+    const resolved = path.replace('{jobId}', encodeURIComponent(jobId));
+    return `${base}${resolved.startsWith('/') ? '' : '/'}${resolved}`;
   }
 
   /** Replace the unattached host adapter with one that has a handler. */
@@ -121,6 +155,80 @@ export class AdapterManager {
   /** Explain why a command cannot run, without running it. */
   explain(kind: UniversalCommand['kind']): ReturnType<typeof explainCapabilityGap> {
     return explainCapabilityGap(this.registry.all(), kind);
+  }
+
+  /**
+   * Lifecycle state of every adapter. "configured" means the settings exist.
+   * Only a real probe moves an adapter to "authenticated".
+   */
+  providerStatuses(): ProviderStatusReport[] {
+    return this.registry.all().map((adapter) => {
+      const status = adapter.status();
+      const report: ProviderStatusReport = {
+        adapterId: adapter.manifest.id,
+        state: status.configured ? 'configured' : 'not_configured',
+        configured: status.configured,
+        missing: status.missing,
+        verified: false,
+        ...(status.reason ? { detail: status.reason } : {}),
+      };
+      return report;
+    });
+  }
+
+  /**
+   * Send one real authenticated probe to a provider. Reports NOT VERIFIED when
+   * the adapter has no health endpoint, so a key is never assumed to work.
+   */
+  async probe(adapterId: string): Promise<ProviderStatusReport> {
+    const adapter = this.registry.require(adapterId);
+    const status = adapter.status();
+    if (!status.configured) {
+      return {
+        adapterId,
+        state: 'not_configured',
+        configured: false,
+        missing: status.missing,
+        verified: false,
+        ...(status.reason ? { detail: status.reason } : {}),
+        checkedAt: new Date().toISOString(),
+      };
+    }
+    if (!adapter.health) {
+      return {
+        adapterId,
+        state: 'configured',
+        configured: true,
+        missing: [],
+        verified: false,
+        detail: 'This adapter has no health probe. The credential is NOT VERIFIED.',
+        checkedAt: new Date().toISOString(),
+      };
+    }
+    const health = await adapter.health();
+    const state: ProviderState = health.ok
+      ? 'authenticated'
+      : health.state === 'quota_exceeded'
+        ? 'quota_exceeded'
+        : 'configured';
+    return {
+      adapterId,
+      state,
+      configured: true,
+      missing: [],
+      verified: health.ok,
+      ...(health.detail ? { detail: health.detail } : {}),
+      checkedAt: new Date().toISOString(),
+    };
+  }
+
+  /** Sum of the cost estimates recorded in this process. Not a bill. */
+  costSummary(): { executions: number; estimatedUsd: number } {
+    const estimatedUsd = this.executions.reduce(
+      (sum, execution) => sum + (execution.result?.usage?.costUsd ?? 0),
+      0,
+    );
+    return { executions: this.executions.length, estimatedUsd: Math.round(estimatedUsd * 1e6) / 1e6 };
   }
 
   /** Build the request without sending it. Never returns a credential value. */
@@ -213,6 +321,12 @@ export class AdapterManager {
       const verifications = verifyResult(resultOrThrow(run.value), command);
       const failed = verifications.filter((entry) => !entry.passed);
       const result = run.value;
+      const estimate = estimateCost(adapter.manifest.pricing, command);
+      result.usage = {
+        ...(result.usage ?? {}),
+        latencyMs: Date.now() - start,
+        ...(estimate !== undefined ? { costUsd: estimate } : {}),
+      };
       const execution: BridgeExecution = {
         executionId,
         adapterId,
@@ -304,6 +418,9 @@ export class AdapterManager {
             ...(call.body === undefined ? {} : { body: JSON.stringify(call.body) }),
             signal,
           });
+          if (adapter.manifest.binary) {
+            return { status: response.status, body: new Uint8Array(await response.arrayBuffer()) };
+          }
           const text = await response.text();
           let parsed: unknown = text;
           if (text.trim().length > 0) {
@@ -366,6 +483,23 @@ export class AdapterManager {
       // Logging must never change the outcome of a request.
     }
   }
+}
+
+/** Cost hint from the manifest. This is an estimate, never a quote. */
+function estimateCost(
+  pricing: import('./types.js').AdapterPricing | undefined,
+  command: UniversalCommand,
+): number | undefined {
+  if (!pricing) return undefined;
+  if (pricing.usdPerRequest !== undefined) return pricing.usdPerRequest;
+  if (pricing.usdPerSecond !== undefined && command.durationSeconds !== undefined) {
+    return Math.round(pricing.usdPerSecond * command.durationSeconds * 1e6) / 1e6;
+  }
+  if (pricing.usdPerThousandCharacters !== undefined) {
+    const text = command.text ?? command.prompt ?? '';
+    return Math.round((pricing.usdPerThousandCharacters * text.length) / 1000 * 1e6) / 1e6;
+  }
+  return undefined;
 }
 
 function resultOrThrow(result: UniversalResult): UniversalResult {

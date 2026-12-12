@@ -84,13 +84,13 @@ class Media3TransformerRenderer(
             .setUri(clip.uri)
             .setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
-                    .setStartPositionMs((clip.sourceIn * 1000).toLong())
-                    .setEndPositionMs((clip.sourceOut * 1000).toLong())
+                    .setStartPositionUs((clip.sourceIn * 1_000_000).toLong())
+                    .setEndPositionUs((clip.sourceOut * 1_000_000).toLong())
                     .build()
             )
             .build()
         return EditedMediaItem.Builder(mediaItem)
-            .setEffects(Effects(buildEffects(clip), emptyList()))
+            .setEffects(Effects(emptyList<androidx.media3.common.audio.AudioProcessor>(), buildEffects(clip)))
             .setRemoveAudio(clip.muted)
             .build()
     }

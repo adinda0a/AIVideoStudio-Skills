@@ -17,6 +17,7 @@ import type { ExecutionJournal } from './journal.js';
 import type { EditorService } from '../editor/editor.js';
 import type { AiProviderRegistry } from '../ai/provider.js';
 import type { AdapterManager } from '../bridge/manager.js';
+import type { StudioServices } from './types.js';
 import { cloneProject, projectFingerprint, type Project } from '../timeline/model.js';
 import type { Skill } from './types.js';
 import type {
@@ -40,6 +41,7 @@ export interface EngineDependencies {
   editor: EditorService;
   ai: AiProviderRegistry;
   bridge?: AdapterManager;
+  studio?: StudioServices;
   logger?: SkillLogger;
 }
 
@@ -190,6 +192,7 @@ export class SkillExecutionEngine {
       logger: this.logger,
       ai: this.deps.ai,
       ...(this.deps.bridge ? { bridge: this.deps.bridge } : {}),
+      ...(this.deps.studio ? { studio: this.deps.studio } : {}),
       engine: engineControls,
       now: () => Date.now(),
     };

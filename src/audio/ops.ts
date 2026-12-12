@@ -131,6 +131,81 @@ function trimAudioInternal(project: Project, clipId: string, edge: 'start' | 'en
 }
 
 /** Mix an extra audio clip under the main track at a given level. */
+export interface DuckingOptions {
+  /** Target track or clip to duck. */
+  targetClipId?: string;
+  /** Amount to reduce in dB (positive). */
+  amountDb?: number;
+  /** Attack/release in seconds. */
+  attackSeconds?: number;
+  releaseSeconds?: number;
+}
+
+export function applyDucking(
+  project: Project,
+  clipId: string,
+  options: DuckingOptions = {},
+): { clipId: string; effect: string } {
+  const clip = getClip(project, clipId);
+  assertTrackWritable(project, clipId);
+  const amountDb = clamp(assertFinite('amountDb', options.amountDb ?? 6), 0, 30);
+  const attack = clamp(assertFinite('attackSeconds', options.attackSeconds ?? 0.1), 0.01, 2);
+  const release = clamp(assertFinite('releaseSeconds', options.releaseSeconds ?? 0.3), 0.01, 4);
+  addEffect(project, clipId, 'audio-ducking', { amountDb, attackSeconds: attack, releaseSeconds: release, target: options.targetClipId ?? '' });
+  return { clipId, effect: 'audio-ducking' };
+}
+
+export function duckAudio(
+  project: Project,
+  clipId: string,
+  options: DuckingOptions = {},
+): { clipId: string; effect: string } {
+  return applyDucking(project, clipId, options);
+}
+
+export function audioDucking(
+  project: Project,
+  clipId: string,
+  options: DuckingOptions = {},
+): { clipId: string; effect: string } {
+  return applyDucking(project, clipId, options);
+}
+
+export interface MixOptions {
+  dialogueLufs?: number;
+  musicLufs?: number;
+  effectsLufs?: number;
+  masterLufs?: number;
+}
+
+export function mixAudio(project: Project, options: MixOptions = {}): { applied: number } {
+  const mix = {
+    dialogueLufs: options.dialogueLufs ?? -18,
+    musicLufs: options.musicLufs ?? -28,
+    effectsLufs: options.effectsLufs ?? -22,
+    masterLufs: options.masterLufs ?? -14,
+  };
+  let applied = 0;
+  for (const track of project.tracks) {
+    for (const clip of track.clips) {
+      if (track.kind === 'audio') {
+        // Tag clips with mix metadata via effect instance (renderer applies).
+        addEffect(project, clip.id, 'audio-mix', { ...mix, track: track.id });
+        applied += 1;
+      }
+    }
+  }
+  return { applied };
+}
+
+export function audioMix(project: Project, options: MixOptions = {}): { applied: number } {
+  return mixAudio(project, options);
+}
+
+export function basicMix(project: Project, options: MixOptions = {}): { applied: number } {
+  return mixAudio(project, options);
+}
+
 export function addVoiceOver(
   project: Project,
   assets: Project['assets'],

@@ -29,6 +29,8 @@ export interface IntentRule {
   build: (build: BuildContext) => ParamValues;
   /** Return a question when required information is missing. */
   needs?: (build: BuildContext) => { question: string; options: string[] } | undefined;
+  /** Words that make this rule inapplicable, for example an editing verb. */
+  conflicts?: string[];
   description: string;
 }
 
@@ -40,6 +42,7 @@ function rule(
     clipTarget?: 'single' | 'all' | 'none';
     build?: (build: BuildContext) => ParamValues;
     needs?: (build: BuildContext) => { question: string; options: string[] } | undefined;
+    conflicts?: string[];
     description: string;
   },
 ): IntentRule {
@@ -50,6 +53,7 @@ function rule(
     clipTarget: options.clipTarget ?? 'single',
     build: options.build ?? (() => ({})),
     ...(options.needs ? { needs: options.needs } : {}),
+    ...(options.conflicts ? { conflicts: options.conflicts } : {}),
     description: options.description,
   };
 }
@@ -445,6 +449,48 @@ export const INTENT_RULES: IntentRule[] = [
     description: 'Fit inside a maximum duration.',
   }),
 
+  rule(
+    'studio_video',
+    'studio.produce',
+    ['buat video', 'bikin video', 'buat klip video', 'generate video', 'buat video anime', 'video dari prompt'],
+    {
+      clipTarget: 'none',
+      build: (build) => ({
+        kind: 'text-to-video',
+        prompt: stripCommandWords(build.text),
+        durationSeconds: build.entities.seconds ?? 10,
+      }),
+      needs: (build) =>
+        stripCommandWords(build.text).length < 3
+          ? { question: 'Video apa yang harus dibuat?', options: ['Tulis deskripsi video', 'Batalkan'] }
+          : undefined,
+      conflicts: [
+        'cinematic',
+        'sinematik',
+        'tiktok',
+        'reels',
+        'shorts',
+        'transisi',
+        'potong',
+        'trim',
+        'volume',
+        'subtitle',
+        'warna',
+        'slowmo',
+        'zoom',
+        'crop',
+        'rotate',
+        'flip',
+        'fade',
+        'brightness',
+        'kontras',
+        'saturasi',
+        'undo',
+        'simpan',
+      ],
+      description: 'Generate a real video with a provider and add it to the timeline.',
+    },
+  ),
   rule('ai_image', 'ai.image_generate', ['generate gambar', 'buat gambar', 'gambar ai', 'image generation', 'buatkan gambar'], {
     clipTarget: 'none',
     build: (build) => ({ prompt: build.text.replace(/.*(gambar|image)\s*/i, '').trim() || 'abstract background', duration: 3 }),
@@ -482,6 +528,18 @@ export const INTENT_RULES: IntentRule[] = [
   }),
 ];
 
+/** Remove the command words so the provider receives the scene description. */
+export function stripCommandWords(text: string): string {
+  return text
+    .replace(/^(tolong|please|coba|bisa)\s+/i, '')
+    .replace(/\b(buat|bikin|buatkan|generate|hasilkan)\s+(sebuah\s+)?(video|klip)\b/gi, '')
+    .replace(/\b(dengan\s+provider\s+ai|pakai\s+ai|dari\s+prompt)\b/gi, '')
+    .replace(/\b(durasi|duration)\s*\d+([.,]\d+)?\s*(detik|second|seconds|s)\b/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .replace(/^[\s,.|-]+|[\s,.|-]+$/g, '')
+    .trim();
+}
+
 export const VOCABULARY: Set<string> = (() => {
   const words = new Set<string>(['clip', 'subtitle', 'transition', 'brightness', 'contrast', 'saturation', 'volume', 'cinematic', 'slowmo', 'tiktok', 'beat', 'project', 'scene', 'mask', 'keyframe', 'zoom', 'blur', 'sharpen', 'reverse', 'rotate', 'crop', 'resize', 'enhance', 'tracking', 'undo', 'redo', 'simpan', 'potong', 'trim', 'volume', 'noise', 'fade']);
   for (const rule of INTENT_RULES) {
@@ -495,6 +553,7 @@ export const VOCABULARY: Set<string> = (() => {
 })();
 
 export function scoreRule(rule: IntentRule, text: string): { score: number; matched: string[] } {
+  if (rule.conflicts?.some((word) => text.includes(word))) return { score: 0, matched: [] };
   let score = 0;
   const matched: string[] = [];
   for (const phrase of rule.phrases) {
