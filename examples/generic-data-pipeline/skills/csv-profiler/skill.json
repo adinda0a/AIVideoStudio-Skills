@@ -1,0 +1,38 @@
+{
+  "id": "data.csv.profile",
+  "name": "Profile a CSV file",
+  "version": "1.0.0",
+  "description": "Profiles a CSV file for an AI coding agent: column names, types, missing values, and a short data quality note.",
+  "category": "data",
+  "tags": ["data", "csv", "profile", "quality"],
+  "compatibility": {
+    "universalSkills": "^1.0.0",
+    "agents": ["generic-skill-md", "generic-instruction-file"]
+  },
+  "instructions": { "path": "SKILL.md" },
+  "input": {
+    "requires": ["csv"],
+    "description": "A CSV file path or CSV text."
+  },
+  "output": {
+    "describes": "A short profile of the CSV data.",
+    "fields": ["columns", "types", "missing", "notes"]
+  },
+  "dependencies": {
+    "skills": [],
+    "capabilities": [],
+    "packages": []
+  },
+  "requiredCapabilities": [],
+  "permissions": ["project:read"],
+  "examples": [
+    {
+      "title": "Profile a sales CSV",
+      "utterance": "/profile data penjualan.csv",
+      "output": "Column list, inferred types, missing counts, and notes."
+    }
+  ],
+  "documentation": { "path": "SKILL.md" },
+  "runtime": { "type": "none", "verified": true },
+  "files": ["SKILL.md"]
+}

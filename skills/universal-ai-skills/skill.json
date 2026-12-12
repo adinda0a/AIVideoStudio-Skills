@@ -1,0 +1,43 @@
+{
+  "id": "universal-ai-skills",
+  "name": "Universal AI Skills",
+  "version": "1.0.0",
+  "description": "Portable AI Skill system for discovering, validating, installing, versioning, and using reusable skills across AI coding agents and projects.",
+  "category": "system",
+  "tags": ["universal", "skills", "portable", "loader", "registry", "agent"],
+  "compatibility": {
+    "universalSkills": "^1.0.0",
+    "agents": ["generic-skill-md", "generic-instruction-file"]
+  },
+  "instructions": { "path": "SKILL.md" },
+  "input": {
+    "requires": ["request"],
+    "description": "A natural language request in English or Indonesian."
+  },
+  "output": {
+    "describes": "A Skill selection, a validation report, an install plan, or a plain explanation.",
+    "fields": ["skillId", "version", "issues", "plan"]
+  },
+  "dependencies": {
+    "skills": [],
+    "capabilities": [],
+    "packages": []
+  },
+  "requiredCapabilities": [],
+  "permissions": ["skills:read"],
+  "examples": [
+    {
+      "title": "Find a Skill",
+      "utterance": "cari skill yang bisa merangkum dokumen / find a skill that summarizes documents",
+      "output": "A matching Skill id and a short manifest summary."
+    },
+    {
+      "title": "Check before install",
+      "utterance": "pasang skill ini / install this skill",
+      "output": "An install preview with files, conflicts, and a request for approval."
+    }
+  ],
+  "documentation": { "path": "SKILL.md" },
+  "runtime": { "type": "none", "verified": true },
+  "files": ["SKILL.md"]
+}

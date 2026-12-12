@@ -20,14 +20,14 @@ Repo ini tidak merender video. Repo ini memiliki dan mengubah **model project** 
 | Render Media3, efek GPU, assembly video, mix audio | **Belum ada di repo ini**; lihat `docs/android-integration.md` |
 | Integrasi Kotlin (renderer, sync, import, export, film VM) | Kode ada di `android/`, **belum dikompilasi** (tidak ada JDK/Android SDK) |
 
-Pengujian: **102 test lulus** (`npm test`), mencakup timeline, engine, verifikasi, rollback, izin, persetujuan, undo/redo, save/load, NLU, beat detection, subtitle SRT/VTT, AI provider palsu, bridge (registry, matching, auth, retry, normalizer, error), film (story, script, storyboard, kamera, karakter, audio, pipeline, kualitas), API, dan kontrak Android.
+Pengujian: **136 test lulus** (`npm test`), mencakup timeline, engine, verifikasi, rollback, izin, persetujuan, undo/redo, save/load, NLU, beat detection, subtitle SRT/VTT, AI provider palsu, bridge (registry, matching, auth, retry, normalizer, error), film (story, script, storyboard, kamera, karakter, audio, pipeline, kualitas), API, kontrak Android, dan Universal Skills (loader, registry, installer, dependency, permission, version, fallback).
 
 ## Mulai cepat
 
 ```bash
 npm install
 npm run build
-npm test                 # 102 test
+npm test                 # 136 test
 npm run server           # http://localhost:3000 (konsol web + API JSON)
 npm run cli -- "bikin video ini lebih cinematic"
 npm run cli -- --list
@@ -84,7 +84,7 @@ src/
   manager.ts   fasad AIVideoStudioSkills
   server.ts    server HTTP
   cli.ts       klien command line
-tests/         102 unit + integration test (node:test)
+tests/         136 unit + integration test (node:test)
 android/       klien Kotlin + adegan integrasi Media3/Room/SAF/film
 docs/          arsitektur, API, NLU, bridge, film, keamanan, integrasi, katalog
 ```
@@ -103,7 +103,15 @@ docs/          arsitektur, API, NLU, bridge, film, keamanan, integrasi, katalog
 - [Pengujian](docs/testing.md)
 - [Katalog 85 skill](docs/skill-catalog.md) (dibuat otomatis: `npm run docs:skills`)
 - [Universal Skills](docs/universal-skills.md)
+- [Using SKILL.md in other AI tools](docs/using-skill-md.md)
 - [Phase 7 report](docs/phase7-report.md)
+
+## SKILL.md
+
+Entry point: [`SKILL.md`](SKILL.md). It points to the main Skill at
+[`skills/universal-ai-skills/SKILL.md`](skills/universal-ai-skills/SKILL.md).
+Any AI tool that reads Markdown can use these files. See
+[Using SKILL.md](docs/using-skill-md.md).
 
 ## Keamanan
 
