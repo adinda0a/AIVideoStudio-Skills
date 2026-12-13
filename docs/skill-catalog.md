@@ -1,7 +1,7 @@
 # Katalog Skill
 
 Dokumen ini dibuat otomatis dari registry dengan `npm run docs:skills`.
-Total: **85 skill** dalam 7 kategori.
+Total: **87 skill** dalam 7 kategori.
 
 ## Ringkasan
 
@@ -49,6 +49,8 @@ Total: **85 skill** dalam 7 kategori.
 | `social.shorts` | 1.0.0 | social | Format the project for YouTube Shorts style: vertical frame, safe area and readable captions. |
 | `social.square` | 1.0.0 | social | Format the project for Square social post: vertical frame, safe area and readable captions. |
 | `social.tiktok` | 1.0.0 | social | Format the project for TikTok style: vertical frame, safe area and readable captions. |
+| `studio.music` | 1.0.0 | audio | Run a music generation job with a configured provider, save the audio asset and add it to the audio track. |
+| `studio.produce` | 1.0.0 | ai | Choose a configured provider by capability, run a real generation job, save the media as an asset and add a real clip. Fails when no provider can do it. |
 | `subtitle.add` | 1.0.0 | subtitle | Add one subtitle cue with start time, end time and text. |
 | `subtitle.automatic` | 1.0.0 | subtitle | Create subtitle cues from a transcript. Accepts transcript segments directly, or calls a configured speech-to-text provider. |
 | `subtitle.delete` | 1.0.0 | subtitle | Delete one subtitle cue. |
@@ -316,7 +318,7 @@ Send one platform-neutral command to the best configured adapter. Returns the pr
 
 | Parameter | Tipe | Wajib | Default | Keterangan |
 | --- | --- | --- | --- | --- |
-| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / music-generation / sound-effects / speech-to-text / video-editing / subtitle-generation / export) | ya | - | Command kind. |
+| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / voice-conversion / lip-sync / music-generation / sound-effects / speech-to-text / background-removal / image-enhancement / video-enhancement / video-editing / subtitle-generation / export) | ya | - | Command kind. |
 | `prompt` | string | tidak | - | Main prompt for the provider. |
 | `text` | string | tidak | - | Text to speak or transcribe context. |
 | `imageUri` | string | tidak | - | Reference image for image-to-video. |
@@ -451,6 +453,32 @@ Create an original suit hero, armor, transformation sequence, monster, giant bat
 **Petunjuk:**
 
 Use for a tokusatsu request. The design is original and uses generic suit-hero craft, not an existing franchise.
+
+### `studio.produce` (1.0.0)
+
+Choose a configured provider by capability, run a real generation job, save the media as an asset and add a real clip. Fails when no provider can do it.
+
+- **Izin:** project:read, timeline:write, media:write, ai:network, ai:generate
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** jobId, status, asset, clipId
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `prompt` | string | ya | - | What to generate. |
+| `kind` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / voice-conversion / lip-sync / music-generation / sound-effects / speech-to-text / background-removal / image-enhancement / video-enhancement / video-editing / subtitle-generation / export) | tidak | "text-to-video" | Universal command kind. |
+| `durationSeconds` | number | tidak | - | Requested duration. |
+| `aspectRatio` | string | tidak | - | For example 16:9. |
+| `adapterId` | string | tidak | - | Force one adapter. |
+| `insert` | boolean | tidak | true | Add the result to the timeline. |
+| `detach` | boolean | tidak | false | Return the job without waiting. |
+
+**Contoh perintah:**
+- "Buat video anime seorang pendekar berjalan di tengah hujan malam, durasi 10 detik."
+
+**Petunjuk:**
+
+Use for a real generation request. Needs ai:network, ai:generate, media:write. Fails with NO_CAPABLE_ADAPTER when no provider is configured.
 
 ## Kategori: analysis
 
@@ -849,6 +877,28 @@ Set the volume of a clip from 0 to 2 (0 = silent, 1 = original, 2 = +6 dB).
 
 Use for "volume", "suara", "kecilkan", "besarkan". Keep music under 0.4 when speech is present.
 
+### `studio.music` (1.0.0)
+
+Run a music generation job with a configured provider, save the audio asset and add it to the audio track.
+
+- **Izin:** project:read, timeline:write, audio:write, media:write, ai:network, ai:generate
+- **Dependensi:** tidak ada
+- **Butuh input:** project
+- **Output:** jobId, asset, clipId
+
+| Parameter | Tipe | Wajib | Default | Keterangan |
+| --- | --- | --- | --- | --- |
+| `prompt` | string | ya | - | Music description. |
+| `durationSeconds` | number | tidak | - | Requested duration. |
+| `adapterId` | string | tidak | - | Force one adapter. |
+
+**Contoh perintah:**
+- "Tambahkan musik yang cocok."
+
+**Petunjuk:**
+
+Use when the user asks for background music. Needs a provider that supports music-generation.
+
 ## Kategori: social
 
 ### `social.fit_duration` (1.0.0)
@@ -1218,7 +1268,7 @@ Say which adapter can run a command, or why none can run it.
 
 | Parameter | Tipe | Wajib | Default | Keterangan |
 | --- | --- | --- | --- | --- |
-| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / music-generation / sound-effects / speech-to-text / video-editing / subtitle-generation / export) | ya | - | Universal command kind. |
+| `command` | enum (text-to-video / image-to-video / video-to-video / text-to-image / image-edit / character-generation / scene-generation / camera-movement / animation / dialogue / voice-generation / voice-conversion / lip-sync / music-generation / sound-effects / speech-to-text / background-removal / image-enhancement / video-enhancement / video-editing / subtitle-generation / export) | ya | - | Universal command kind. |
 
 **Contoh perintah:**
 - "Bisa text-to-video tidak?"
